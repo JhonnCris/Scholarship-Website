@@ -16,6 +16,9 @@ use App\Http\Middleware\Student;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
 
+Route::view('/terms', 'notice', ['terms' => true])->name('terms');
+Route::view('/privacy-notice', 'notice', ['terms' => false])->name('privacy.notice');
+
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'account', ['page' => 'login'])->name('login');
     Route::view('/register', 'account', ['page' => 'register'])->name('register');

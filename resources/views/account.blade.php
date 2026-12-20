@@ -1,7 +1,7 @@
 @php
 [$title,$intro,$button] = match($page) {
  'login'=>['Sign in','Access your saved scholarships and personal tracker.','Sign in'],
- 'register'=>['Create account','Join IskoLink for free.','Create account'],
+ 'register'=>['Create account','Save scholarships and track your applications for free.','Create account'],
  'forgot'=>['Reset password','Enter your account email to receive reset instructions.','Send reset link'],
  'reset'=>['Choose a password','Choose a new password for your account.','Update password'],
  'verify'=>['Verify your email','Verify your email address before continuing.',null],
@@ -18,9 +18,12 @@
 <title>{{ $title }} · IskoLink</title>
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
-<body class="accounts">
+<body @class(['accounts','auth-page'=>!!$button])>
 <header>
 <a href="/" class="wordmark">IskoLink.</a>
+@if($button)
+<a class="browse-link" href="/"><x-icon name="arrow-left" size="16"/>Back to home</a>
+@else
 <a class="back row" href="{{ $page==='forgot'?route('login'):'/' }}"><x-icon name="arrow-left"/>{{ $title }}</a>
 <a href="/" class="desktop">Home</a>
 <div class="row account">
@@ -28,50 +31,59 @@
 <a href="{{ route('profile') }}" aria-label="Profile"><x-icon name="user-circle"/></a>
 @guest<a class="btn secondary desktop" href="{{ route('login') }}">Sign in</a>@endguest
 </div>
+@endif
 </header>
 <main>
-<h1>{{ $title }}</h1>
-@if(in_array($page,['login','register']))
-<p class="muted desktop">{{ $intro }}</p>
-<p class="muted mobile">{{ $page==='login'?'Save scholarships and manage your applications.':'Create a free account to organize your scholarship journey.' }}</p>
-@else
-<p class="muted">{{ $intro }}</p>
-@endif
+<div class="account-intro">
+    <h1>{{ $title }}</h1>
+    <p class="muted">{{ $intro }}</p>
+</div>
 @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
 @if($button)
+@if($page==='register' && in_array(config('mail.default'),['array','log']))
+<p class="qa-hint">Use fictional details only. Test emails won’t be delivered.</p>
+@endif
 <form class="stack" method="post" action="{{ $page==='reset'?route('password.update'):url()->current() }}">
 @csrf
 @if($page==='register')<x-field label="Full name" name="name" :value="old('name')" autocomplete="name" required placeholder="Student name"/>@endif
 @if($page==='reset')<input type="hidden" name="token" value="{{ $token }}">@endif
 <x-field label="Email address" name="email" type="email" autocomplete="email" placeholder="student@example.com" :value="old('email',request()->string('email')->toString())" required/>
 @if($page!=='forgot')
-<x-field label="Password" name="password" type="password" :autocomplete="$page==='login'?'current-password':'new-password'" placeholder="••••••••" required/>
+<div class="password-block">
+    <div class="row spread">
+        <label for="password">Password</label>
+        @if($page==='login')<a href="{{ route('password.request') }}">Forgot password?</a>@endif
+    </div>
+    <input id="password" name="password" type="password" autocomplete="{{ $page==='login'?'current-password':'new-password' }}" placeholder="Enter your password" required @if($page!=='login') aria-describedby="password-hint" minlength="15" @endif>
+    @error('password')<x-state type="error">{{ $message }}</x-state>@enderror
+    @if($page!=='login')<small id="password-hint">Use at least 15 characters.</small>@endif
+</div>
 @endif
 @if(in_array($page,['register','reset']))
-<small>Use at least 15 characters.</small>
-<x-field label="Confirm password" name="password_confirmation" type="password" autocomplete="new-password" required placeholder="••••••••"/>
+<x-field label="Confirm password" name="password_confirmation" type="password" autocomplete="new-password" required placeholder="Re-enter your password"/>
 @endif
 @if($page==='register')
-<details><summary>Local draft terms and privacy notice</summary>
-<p>Use test information only. This local build stores your account, optional study details and preferences in PostgreSQL. IskoLink does not award scholarships or process applications. Public use is pending privacy review.</p></details>
-<label class="row"><input type="checkbox" name="terms" value="1" required>I agree to the terms and privacy notice</label>
+<div class="consent">
+    <input type="checkbox" id="terms" name="terms" value="1" required aria-labelledby="consent-text" @checked(old('terms'))>
+    <span id="consent-text"><label for="terms">I agree to the</label> <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms and Conditions</a> and acknowledge the <a href="{{ route('privacy.notice') }}" target="_blank" rel="noopener">Privacy Notice</a>.</span>
+</div>
 @error('terms')<x-state type="error">{{ $message }}</x-state>@enderror
 @endif
 @if($page==='login')<input type="hidden" name="scholarship" value="{{ is_string(request('scholarship')) ? request('scholarship') : '' }}">@endif
 <x-button type="submit">{{ $button }}</x-button>
 </form>
-@if($page==='login')
-
-<a class="btn secondary" href="{{ route('password.request') }}">Forgot password?</a>
-<p class="mobile muted">New to IskoLink?</p>
-<a class="btn secondary" href="{{ route('register') }}">Create account</a>
-<a class="mobile btn secondary" href="/">Back to home</a>
-@else
-<a class="btn secondary" href="{{ route('login') }}">{{ $page==='register'?'Already have an account?':'Back to sign in' }}</a>
-@endif
+<div class="auth-switch">
+    @if($page==='login')
+        New to IskoLink? <a href="{{ route('register') }}">Create account</a>
+    @elseif($page==='register')
+        Already have an account? <a href="{{ route('login') }}">Sign in</a>
+    @else
+        <a href="{{ route('login') }}">Back to sign in</a>
+    @endif
+</div>
 @elseif($page==='verify')
 @if(in_array(config('mail.default'),['array','log']))
-<x-state type="error">Email delivery is not configured for this local build.</x-state>
+<x-state type="error">Email delivery is unavailable in this test environment.</x-state>
 @else
 <form action="{{ route('verification.send') }}" method="post">@csrf<x-button type="submit">Resend email</x-button></form>
 @endif

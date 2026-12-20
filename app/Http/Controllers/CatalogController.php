@@ -34,7 +34,7 @@ final class CatalogController extends Controller
         }
         $items->appends($filters);
 
-        return view('catalog', compact('home', 'filters', 'items') + ['options' => $this->catalog->options()]);
+        return view($home ? 'landing' : 'catalog', compact('filters', 'items') + ['options' => $this->catalog->options()]);
     }
 
     private function matches(Request $request, Eligibility $eligibility)
@@ -72,11 +72,11 @@ final class CatalogController extends Controller
         } catch (QueryException $exception) {
             report($exception);
 
-            return response()->view('catalog', ['home' => false, 'matches' => true, 'failed' => true], 503)->header('Cache-Control', 'private, no-store');
+            return response()->view('catalog', ['matches' => true, 'failed' => true], 503)->header('Cache-Control', 'private, no-store');
         }
         $incomplete = empty($profile['education_level_id']) || empty($profile['region_id']);
 
-        return response()->view('catalog', compact('items', 'page', 'incomplete') + ['home' => false, 'matches' => true])->header('Cache-Control', 'private, no-store');
+        return response()->view('catalog', compact('items', 'page', 'incomplete') + ['matches' => true])->header('Cache-Control', 'private, no-store');
     }
 
     private function profile(Request $request): array
