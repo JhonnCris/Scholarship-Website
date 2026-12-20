@@ -132,3 +132,21 @@ if (program) {
     window.addEventListener('pageshow', toggleProgram);
     toggleProgram();
 }
+
+// A native select can clip long program and region names on small screens.
+for (const select of document.querySelectorAll('.region-guide select')) {
+    const caption = select.closest('.region-guide').querySelector('[id$="-selection"]');
+    const measure = document.createElement('canvas').getContext('2d');
+    if (!measure) continue;
+    function showSelection() {
+        const label = select.selectedOptions[0]?.textContent ?? '';
+        const style = getComputedStyle(select);
+        measure.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+        caption.hidden = !select.value || measure.measureText(label).width <= select.clientWidth - 48;
+        caption.textContent = caption.hidden ? '' : label;
+    }
+    new ResizeObserver(showSelection).observe(select);
+    select.addEventListener('change', showSelection);
+    document.fonts.ready.then(showSelection);
+    window.addEventListener('pageshow', showSelection);
+}

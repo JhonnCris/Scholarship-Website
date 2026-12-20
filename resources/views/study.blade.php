@@ -10,12 +10,16 @@
             <x-field name="education_level_id" label="Education level" :options="$levels" :value="old('education_level_id',$profile?->education_level_id)"/>
             <x-field name="year_level" label="Year level" :options="$years" :value="old('year_level',$profile?->year_level)"/>
         </div>
-        <x-field name="academic_program" label="Degree / program" :options="$programs" :value="old('academic_program',$profile?->academic_program)"/>
+        <div class="region-guide">
+            <x-field name="academic_program" label="Degree / program" :options="$programs" :value="old('academic_program',$profile?->academic_program)" aria-describedby="program-selection"/>
+            <p id="program-selection" class="muted" hidden></p>
+        </div>
         <div class="custom-program">
             <x-field name="other_program" label="Other degree, strand or program" maxlength="150" :value="old('other_program')"/>
         </div>
         <div class="region-guide">
-            <x-field name="region_id" label="Region" :options="$regions" :value="old('region_id',$profile?->region_id)" aria-describedby="region-guide"/>
+            <x-field name="region_id" label="Region" :options="$regions" :value="old('region_id',$profile?->region_id)" aria-describedby="region-selection region-guide"/>
+            <p id="region-selection" class="muted" hidden></p>
             <p id="region-guide" class="muted">Choose your home region. For example, XI means Davao Region and NCR means Metro Manila.</p>
         </div>
         <label class="row"><input type="checkbox" name="receiving_scholarship" value="1" @checked(old('receiving_scholarship',$profile?->receiving_scholarship))>Already receiving a scholarship</label>
