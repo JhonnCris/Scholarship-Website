@@ -119,3 +119,16 @@ if (details) {
     }, true);
     showStep(!details.querySelector('[role=alert]') && !!security.querySelector('[role=alert]'), false);
 }
+
+const program = document.querySelector('.study-form [name=academic_program]');
+if (program) {
+    const custom = program.form.querySelector('[name=other_program]');
+    function toggleProgram() {
+        const other = program.value === '__other__';
+        custom.closest('.custom-program').hidden = custom.disabled = !other;
+        custom.required = other;
+    }
+    program.addEventListener('change', toggleProgram);
+    window.addEventListener('pageshow', toggleProgram);
+    toggleProgram();
+}

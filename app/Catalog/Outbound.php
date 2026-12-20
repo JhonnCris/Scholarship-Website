@@ -15,6 +15,9 @@ final class Outbound
 
     public function approved(object $listing, string $purpose): ?object
     {
+        if ($purpose === 'contact') {
+            return $this->providerEmail($listing);
+        }
         if (Operations::paused('outbound')) {
             return null;
         }
@@ -43,5 +46,32 @@ final class Outbound
         }
 
         return (object) ['id' => $row->id, 'host' => $host, 'url' => $row->final_url, 'version' => hash('sha256', json_encode([$row->final_url, $row->approved_at], JSON_THROW_ON_ERROR)), 'checked' => $row->checked_at];
+    }
+
+    private function providerEmail(object $listing): ?object
+    {
+        // A reviewed instruction must agree with the original, currently approved source.
+        if ($listing->method !== 'human' || ! $listing->instructions) {
+            return null;
+        }
+        $pattern = '/^(?:Contact|Email|Contact email|For inquiries)\h*:\h*([a-z0-9._+\-]+@[a-z0-9.\-]+)\h*\r?$/im';
+        if (preg_match_all($pattern, $listing->instructions, $matches) !== 1) {
+            return null;
+        }
+        $email = $matches[1][0];
+        $source = $this->approved($listing, 'source');
+        if (! $source || ! filter_var($email, FILTER_VALIDATE_EMAIL)
+            || strtolower(substr(strrchr($email, '@'), 1)) !== preg_replace('/^www\./', '', $source->host)) {
+            return null;
+        }
+        $passage = DB::table('scholarship_revisions as r')
+            ->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
+            ->where('r.id', $listing->revision_id)->where('e.original_url', $source->url)->value('e.passage');
+        if (! $passage || preg_match_all($pattern, $passage, $original) !== 1 || $original[1][0] !== $email) {
+            return null;
+        }
+
+        return (object) ['id' => $source->id, 'host' => $email, 'url' => 'mailto:'.$email,
+            'version' => hash('sha256', $source->version.'|'.$email), 'checked' => $source->checked];
     }
 }

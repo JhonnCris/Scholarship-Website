@@ -18,13 +18,15 @@
             </section>
             <div class="award-facts">
                 <section><h2><x-icon name="wallet" size="20"/>Benefits</h2><p>{{ $item->benefits??'Not specified by the provider.' }}</p></section>
-                <section><h2><x-icon name="graduation-cap" size="20"/>Eligibility</h2><p>{{ $item->eligibility??'Not specified by the provider.' }}</p></section>
+                <section><h2><x-icon name="graduation-cap" size="20"/>Eligibility</h2><p>{{ $item->eligibility ?: ($item->levelLabel ?: 'Not specified by the provider.') }}</p>
+                @unless($item->hasYearRule)<p class="muted">No year-level rule on file. Check the announcement for restrictions.</p>@endunless</section>
             </div>
             @php($labels=['yes'=>'Condition satisfied','no'=>'Condition not satisfied','unknown'=>'Insufficient information','clarify'=>'Requires provider clarification'])
-            <section class="notice">
+            <section @class(['notice','mismatch'=>$assessment==='no'])>
                 <h2>Eligibility assessment</h2>
                 <p>{{ $assessment==='yes'?'Potential match':$labels[$assessment] }}. The provider makes the final decision.</p>
-                @foreach($reasons as [$reason,$state])<p>{{ $reason }} — {{ $labels[$state] }}</p>@endforeach
+                @if($reasons)<ul>@foreach($reasons as [$reason,$state])<li>{{ $reason }} — {{ $labels[$state] }}</li>@endforeach</ul>@endif
+                @if($assessment==='unknown' && auth()->user()?->hasVerifiedEmail())<a href="{{ route('study') }}">Review my study profile</a>@endif
             </section>
             <section>
                 <h2>Required documents</h2>
@@ -40,31 +42,46 @@
         <aside class="panel source-panel" aria-labelledby="source-heading">
             <h2 id="source-heading">Source &amp; application</h2>
             <div class="source-check">
-                <x-badge status="verified"/>
+                @if(str_starts_with($item->title,'DEMO ·'))
+                    <span class="badge"><x-icon name="book-open" size="16"/>Demo listing · practice only</span>
+                @else
+                    <x-badge status="verified"/>
+                @endif
                 <h3>{{ $item->provider }}</h3>
                 <p>{{ $item->method==='human'?'Reviewed by a person':'Automatically verified' }} · {{ Illuminate\Support\Carbon::parse($item->checked_at)->tz('Asia/Manila')->format('M j, Y') }}</p>
             </div>
             @if(!isset($links['source']) && !isset($links['application']) && $item->availability==='open')
-                <div class="link-note"><h3>Links unavailable</h3><p>Both the source and application links need a new safety check. Please check back later.</p></div>
+                <div class="link-note"><h3>Links unavailable</h3><p>{{ str_starts_with($item->title,'DEMO ·')?'This sample has no live application. You can still practice with the tracker.':'No current source or application link passed the safety checks. Check back later.' }}</p></div>
             @else
-                @foreach(['source'=>'View official source','application'=>'Apply with provider'] as $purpose=>$label)
+                @foreach(['application'=>'Apply with provider','source'=>'View official source','contact'=>'Email provider'] as $purpose=>$label)
                 @if(isset($links[$purpose]))
                 @php($link=$links[$purpose])
-                <small>Last successful check · {{ Illuminate\Support\Carbon::parse($link['checked'])->tz('Asia/Manila')->format('M j, Y H:i').' PHT' }}</small>
-                <x-button :data-dialog="$purpose">{{ $label }}</x-button>
+                @if($purpose!=='contact')<small>Last successful check · {{ Illuminate\Support\Carbon::parse($link['checked'])->tz('Asia/Manila')->format('M j, Y H:i').' PHT' }}</small>@endif
+                <x-button :data-dialog="$purpose">@if($purpose==='contact')<x-icon name="envelope-simple" size="20"/>@endif{{ $link['messenger']?'Message provider on Messenger':$label }}</x-button>
                 <x-dialog :id="$purpose" title="Leaving IskoLink">
-                <p>Applications take place on the provider’s website. The destination may change after verification.</p>
+                @if($purpose==='contact' || $link['messenger'])
+                    <p>This opens {{ $purpose==='contact'?'your email app':'Messenger' }}. Nothing is sent automatically. Never share passwords or one-time codes.</p>
+                @else
+                    <p>Applications take place on the provider’s website. The destination may change after verification.</p>
+                @endif
                 <p class="row"><x-icon name="arrow-square-out"/>{{ $link['host'] }}</p>
                 <form method="post" action="{{ route('leave',[$item->slug,$purpose,$link['id']]) }}">@csrf
                 <input type="hidden" name="version" value="{{ $link['version'] }}">
                 <input type="hidden" name="host" value="{{ $link['host'] }}">
                 <x-dialog-actions><x-button type="submit" name="confirm" value="1">Continue to {{ $link['host'] }}</x-button></x-dialog-actions>
                 </form></x-dialog>
-                @else
+                @elseif($purpose!=='contact')
                 <p>{{ ucfirst($purpose) }} link unavailable. {{ $purpose==='application' && $item->availability!=='open'?'Applications are not confirmed open.':'A current link check is required.' }}</p>
                 @endif
                 @endforeach
             @endif
+            <div class="link-note safety">
+                <h3><x-icon name="flag" size="20"/>Before you apply</h3>
+                <p>Check the destination and provider name. Stop if asked for a processing fee, password or one-time code.</p>
+                @if(isset($links['source']) && !isset($links['contact']) && !$links['source']['messenger'])
+                    <p>For questions, use the contact details in the official announcement.</p>
+                @endif
+            </div>
             @php($contact=config('discovery.safety_contact'))
             @if(is_string($contact) && filter_var($contact,FILTER_VALIDATE_EMAIL) && !preg_match('/[?#%]/',$contact))
                 <a href="mailto:{{ $contact }}?subject={{ rawurlencode('IskoLink listing '.$item->id) }}">Report a suspicious, misleading, fraudulent or expired listing</a>

@@ -24,7 +24,8 @@ final class LibraryController extends Controller
                 ->whereColumn('user_id', 'mine.user_id')->whereColumn('scholarship_id', 'mine.scholarship_id')
                 ->orderByDesc('id')->limit(1), 'status');
         } else {
-            $rows->whereNotNull('entry.id');
+            $rows->whereNotNull('entry.id')->selectSub(DB::table('tracked_applications')->selectRaw('1')
+                ->whereColumn('user_id', 'mine.user_id')->whereColumn('scholarship_id', 'mine.scholarship_id'), 'tracked');
         }
         $page = (int) ($catalog->validate($request->only('page'))['page'] ?? 1);
         $items = $rows->orderByDesc($tracking ? 'started_at' : 'saved_at')->orderByDesc('mine.scholarship_id')->simplePaginate(10, ['*'], 'page', $page);

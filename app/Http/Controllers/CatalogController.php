@@ -53,10 +53,8 @@ final class CatalogController extends Controller
                 if ($rows->isEmpty()) {
                     break;
                 }
-                $rules = DB::table('eligibility_rules')->whereIn('revision_id', $rows->pluck('revision_id'))
-                    ->orderBy('node')->get()->groupBy('revision_id');
+                $eligibility->assess($rows, $profile);
                 foreach ($rows as $item) {
-                    [$item->match] = $eligibility->evaluate($rules->get($item->revision_id, collect())->all(), $profile);
                     if ($item->match === 'no' || $skip-- > 0) {
                         continue;
                     }
@@ -94,18 +92,23 @@ final class CatalogController extends Controller
         if ($request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile')) {
             $profile = $this->profile($request);
         }
-        $rules = DB::table('eligibility_rules')->where('revision_id', $item->revision_id)->orderBy('node')->get()->all();
-        [$assessment,$reasons] = $eligibility->evaluate($rules, $profile);
+        $eligibility->assess([$item], $profile);
+        $assessment = $item->match;
+        $reasons = $item->reasons;
         $requirements = DB::table('revision_requirements')->where('revision_id', $item->revision_id)->orderBy('requirement')->pluck('requirement');
         $links = [];
-        foreach (['source', 'application'] as $purpose) {
+        foreach (['source', 'application', 'contact'] as $purpose) {
             $link = $this->outbound->approved($item, $purpose);
             if ($link) {
-                $links[$purpose] = ['host' => $link->host, 'id' => $link->id, 'version' => $link->version, 'checked' => $link->checked];
+                $links[$purpose] = ['host' => $link->host, 'id' => $link->id, 'version' => $link->version, 'checked' => $link->checked,
+                    'messenger' => (bool) preg_match('~^https://m\.me/[A-Za-z0-9_.-]+/?$~D', $link->url)];
             }
         }
 
-        $saved = $request->user()?->hasVerifiedEmail() && DB::table('saved_scholarships')->where('user_id', $request->user()->id)->where('scholarship_id', $item->id)->exists();
+        $student = $request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile');
+        $owner = ['user_id' => $request->user()?->id, 'scholarship_id' => $item->id];
+        $saved = $student && DB::table('saved_scholarships')->where($owner)->exists();
+        $item->tracked = $student && DB::table('tracked_applications')->where($owner)->exists();
 
         return view('details', compact('saved', 'item', 'filters', 'assessment', 'reasons', 'requirements', 'links'));
     }

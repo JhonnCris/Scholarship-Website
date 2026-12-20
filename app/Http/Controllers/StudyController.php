@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Catalog\StudyOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,11 +12,18 @@ class StudyController extends Controller
 {
     public function edit(Request $request): View
     {
-        return view('account', [
-            'page' => 'study',
-            'profile' => DB::table('student_profiles')->where('user_id', $request->user()->id)->first(),
-            'levels' => DB::table('education_levels')->pluck('name', 'id')->all(),
-            'regions' => DB::table('regions')->pluck('name', 'id')->all(),
+        $profile = DB::table('student_profiles')->where('user_id', $request->user()->id)->first();
+        $programs = StudyOptions::PROGRAMS;
+        if ($profile?->academic_program !== null) {
+            $programs[$profile->academic_program] ??= $profile->academic_program;
+        }
+
+        return view($request->routeIs('profile') ? 'profile' : 'study', [
+            'profile' => $profile,
+            'programs' => $programs + ['__other__' => 'Other degree, strand or program'],
+            'years' => StudyOptions::YEARS,
+            'levels' => DB::table('education_levels')->orderBy('id')->pluck('name', 'id')->all(),
+            'regions' => DB::table('regions')->orderBy('id')->pluck('name', 'id')->map(StudyOptions::region(...))->all(),
         ]);
     }
 
@@ -28,6 +36,9 @@ class StudyController extends Controller
             'academic_program' => 'nullable|string|max:150',
             'receiving_scholarship' => 'nullable|boolean',
         ]);
+        if (($values['academic_program'] ?? null) === '__other__') {
+            $values['academic_program'] = $request->validate(['other_program' => 'required|string|max:150|not_in:__other__'])['other_program'];
+        }
         $values['receiving_scholarship'] = $request->boolean('receiving_scholarship');
         $values['updated_at'] = now();
         DB::table('student_profiles')->upsert(

@@ -458,3 +458,61 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 }
 @media(min-width:901px){.results select[name=sort]{width:auto;margin:0}}
 @media(max-width:370px){details:first-child .choices{grid-template-columns:1fr}}
+
+/* Student profile and education */
+.public-site .site-header .account [aria-current] .icon{color:var(--blue);background:var(--soft);border-radius:50%;outline:5px solid var(--soft)}
+.profile-page,.study-page{max-width:1040px;padding-block:40px 100px;gap:22px}
+.profile-page h1,.study-page h1{font:600 clamp(30px,3vw,40px)/1.2 'Source Serif 4',serif;letter-spacing:-.025em}
+.profile-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+.profile-grid .panel,.study-form{border-radius:14px;padding:26px}
+.profile-grid section{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.profile-grid h2,.profile-success,.study-rule,.profile-settings>a{display:flex;align-items:center;gap:9px}
+.profile-grid h2{font:650 19px/26px Inter,sans-serif}
+.profile-success{background:var(--success-bg);color:var(--success);border-radius:8px;padding:10px 14px;font-weight:550}
+.profile-page .profile-success .icon,.profile-page a.btn .icon{color:inherit}
+.profile-study dl,.study-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:100%;margin:0}
+.profile-study dl{border-top:var(--line);padding-top:20px}
+.profile-study dt{font:var(--label);color:#50647d}
+.profile-study dd{margin:4px 0 0;color:var(--navy);font:550 16px/24px Inter,sans-serif}
+.profile-match{background:var(--canvas);border-radius:10px;padding:18px;display:grid;gap:12px;justify-items:start}
+.profile-match [data-progress]:empty{display:none}
+.profile-settings h3{margin-bottom:4px}
+.profile-settings details,.profile-settings>a{border-top:var(--line);border-bottom:0;padding:0;margin:0}
+.profile-settings details+details,.profile-settings details+a{margin-top:-20px}
+.profile-settings summary,.profile-settings>a{font:550 14px/22px Inter,sans-serif;min-height:52px;padding:15px 0;color:var(--blue)}
+.profile-settings>a{justify-content:space-between;margin-bottom:-12px}
+.profile-settings form{gap:12px;padding:2px 0 18px}
+.profile-page :focus-visible,.study-page :focus-visible{scroll-margin-block:100px}
+.study-page{max-width:720px}
+.study-form{gap:20px}
+.study-form .custom-program,.region-guide{width:100%}
+.region-guide p{font-size:13px;line-height:19px;margin-top:6px}
+.study-form .region-guide select,.study-form .custom-program input{width:100%}
+.study-form label.row{gap:10px;flex-wrap:nowrap}
+.study-form input[type=checkbox]{flex:none;margin:0}
+.study-buttons{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;border-top:var(--line);padding-top:20px;width:100%}
+.study-buttons .btn,.profile-page .btn{padding-inline:18px;font-size:14px;text-align:center}
+.recommendations .study-rule{gap:6px;font-size:13px}
+.link-note.safety{background:#fff8e9;color:#744509;border:1px solid #f3ddb4}
+.source-panel .safety p,.source-panel .safety h3{color:inherit}
+.source-panel .safety h3{display:flex;gap:8px;align-items:center}
+.source-panel .safety .icon{color:inherit}
+.award .mismatch{background:#fff6ec;color:#713c18}
+.award .notice p+ul{margin:2px 0;padding-left:20px}
+@media(max-width:800px){
+ .profile-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+ .profile-page,.study-page{padding-block:24px 108px;gap:16px}
+ .profile-grid .panel,.study-form{padding:18px}
+ .study-form select{font-size:16px}
+}
+@media(max-width:520px){
+ .profile-study dl,.study-fields{grid-template-columns:minmax(0,1fr);gap:16px}
+ .profile-study dl>div{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
+ .profile-study dd{font-size:14px;line-height:20px;margin:0}
+ .profile-match{padding:14px}
+ .profile-page .btn,.study-buttons .btn{padding-inline:12px;font-size:13px}
+ .profile-match .btn,.study-buttons .btn{flex:1 1 auto;width:100%}
+ .study-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+ .study-buttons .btn{padding-inline:6px}
+ .award-actions>.row>.btn,.award-actions>.row>form{flex:auto}
+}

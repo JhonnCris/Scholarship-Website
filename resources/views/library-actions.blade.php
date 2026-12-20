@@ -18,12 +18,16 @@
 <form method="post" action="{{ route('save',$item->slug) }}">@csrf
 <x-button type="submit"><x-icon name="bookmark-simple" size="20"/>Save</x-button></form>
 @endif
-<x-button secondary :data-dialog="'track-'.$item->id">Track application</x-button>
+@if($item->tracked??false)
+<a class="btn secondary" href="{{ route('planner',$item->id) }}"><x-icon name="list-checks" size="20"/>Open checklist</a>
+@else
+<x-button secondary :data-dialog="'track-'.$item->id"><x-icon name="clipboard-text" size="20"/>Track application</x-button>
 <x-dialog :id="'track-'.$item->id" title="Track this application?">
-<p>Apply directly with the provider. Tracking does not submit an application.</p>
+<p>Create a private checklist, set reminders and record your progress. Apply directly with the provider. Tracking does not submit an application.</p>
 <form method="post" action="{{ route('track',$item->slug) }}">@csrf
 <x-dialog-actions><x-button type="submit">Add to tracker</x-button></x-dialog-actions></form>
 </x-dialog>
+@endif
 @endif
 @endguest
 </div>

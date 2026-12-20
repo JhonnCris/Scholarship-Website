@@ -62,7 +62,7 @@ Route::middleware('auth')->group(function () {
                 Route::post('/profile', 'update');
                 Route::post('/sessions/revoke', 'revoke')->middleware('throttle:5,1,account7')->name('sessions.revoke');
             });
-            Route::view('/profile', 'account', ['page' => 'profile'])->name('profile');
+            Route::get('/profile', [StudyController::class, 'edit'])->name('profile');
             Route::get('/study', [StudyController::class, 'edit'])->name('study');
             Route::post('/study', [StudyController::class, 'save']);
         });

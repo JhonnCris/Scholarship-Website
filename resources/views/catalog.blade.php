@@ -30,7 +30,7 @@
                 @endif
                 <div class="choices">
                     @foreach(($key==='status'?['open'=>'Open','upcoming'=>'Upcoming','closed'=>'Closed','unknown'=>'Unknown']:$options[$key]) as $id=>$name)
-                        <label><input type="checkbox" name="{{ $key }}[]" value="{{ $id }}" @checked(in_array($id,$filters[$key]??[]))>{{ $key==='regions' && $name==='XI'?'Davao Region':$name }}</label>
+                        <label><input type="checkbox" name="{{ $key }}[]" value="{{ $id }}" @checked(in_array($id,$filters[$key]??[]))>{{ $key==='regions'?\App\Catalog\StudyOptions::region($name):$name }}</label>
                     @endforeach
                 </div>
             </details>

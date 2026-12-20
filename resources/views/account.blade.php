@@ -6,8 +6,6 @@ $mailReady = \App\Identity\MailjetTransport::available();
  'forgot'=>['Reset password','Enter your account email to receive reset instructions.','Send reset link'],
  'reset'=>['Choose a password','Choose a new password for your account.','Update password'],
  'verify'=>['Verify your email','Open the verification link in the same browser to continue.',null],
- 'profile'=>['My profile','Manage your IskoLink account and study preferences.',null],
- 'study'=>['Your study profile','Optional education details help us find relevant scholarships.',null],
 };
 @endphp
 <!doctype html>
@@ -22,17 +20,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
 <body @class(['accounts','auth-page'=>!!$button || $page==='verify'])>
 <header>
 <a href="/" class="wordmark">IskoLink.</a>
-@if($button || $page==='verify')
 <a class="browse-link" href="/"><x-icon name="arrow-left" size="16"/>Back to home</a>
-@else
-<a class="back row" href="{{ $page==='forgot'?route('login'):'/' }}"><x-icon name="arrow-left"/>{{ $title }}</a>
-<a href="/" class="desktop">Home</a>
-<div class="row account">
-@include('bell')
-<a href="{{ route('profile') }}" aria-label="Profile"><x-icon name="user-circle"/></a>
-@guest<a class="btn secondary desktop" href="{{ route('login') }}">Sign in</a>@endguest
-</div>
-@endif
 </header>
 <main>
 @if(in_array($page,['register','verify']))
@@ -115,34 +103,8 @@ $mailReady = \App\Identity\MailjetTransport::available();
 @else
 <form class="stack" action="{{ route('verification.send') }}" method="post">@csrf<x-button type="submit">Resend email</x-button></form>
 @endif
-@elseif($page==='study')
-<form class="stack" method="post">@csrf
-<x-field name="education_level_id" label="Education level" :options="$levels" :value="old('education_level_id',$profile?->education_level_id)"/>
-<x-field name="academic_program" label="Degree / program" :value="old('academic_program',$profile?->academic_program)" maxlength="150"/>
-<x-field name="region_id" label="Region" :options="$regions" :value="old('region_id',$profile?->region_id)"/>
-<x-field name="year_level" label="Year level" :options="[1=>'First year','Second year','Third year','Fourth year','Fifth year','Sixth year']" :value="old('year_level',$profile?->year_level)"/>
-<label class="row"><input type="checkbox" name="receiving_scholarship" value="1" @checked(old('receiving_scholarship',$profile?->receiving_scholarship))>Already receiving a scholarship</label>
-<div class="row"><x-button type="submit">Save and continue</x-button><a class="btn secondary" href="{{ route('profile') }}">Skip for now</a></div>
-</form>
-@else
-<article><h3>{{ auth()->user()->name }}</h3><p>{{ auth()->user()->email }}</p>
-<a class="row" href="{{ route('study') }}"><x-icon name="user-circle"/>Study profile</a><a href="/privacy">Privacy and account</a><a href="/saved">Saved scholarships</a><a href="/tracker">Application tracker</a><a href="/search?matches=1" data-recommendations>Recommended scholarships</a><span role="status" data-progress></span></article>
-<a class="row" href="/notifications"><x-icon name="bell-simple"/>Notifications</a>
-<details @if($errors->has('name')) open @endif><summary>Edit profile</summary>
-<form class="stack" method="post">@csrf
-<x-field name="name" label="Full name" :value="auth()->user()->name" required/>
-<x-button type="submit">Save name</x-button>
-</form></details>
-<details @if($errors->has('current_password')) open @endif><summary>Manage sessions</summary>
-<form class="stack" action="{{ route('sessions.revoke') }}" method="post">@csrf
-<x-field type="password" name="current_password" label="Current password" autocomplete="current-password" required/>
-<x-button type="submit">Sign out other sessions</x-button>
-</form></details>
-@endif
-@if(in_array($page,['profile','verify']))
 <x-button data-dialog="logout" secondary>Sign out</x-button>
-<x-dialog id="logout" title="Sign out?"><p>You’ll need to sign in again on this device. Your saved scholarships and application progress will stay in your account.</p>
-<form action="{{ route('logout') }}" method="post">@csrf<x-dialog-actions><x-button type="submit">Sign out</x-button></x-dialog-actions></form></x-dialog>
+@include('logout')
 @endif
 @if(session('inbox'))
 <x-dialog id="inbox" title="Check your inbox"><p>If an account exists for that email, a reset link will be sent.</p>

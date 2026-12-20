@@ -2,8 +2,44 @@
 
 namespace App\Catalog;
 
+use Illuminate\Support\Facades\DB;
+
 final class Eligibility
 {
+    /** Use the same published education levels and rule tree on cards and details. */
+    public function assess(iterable $items, array $profile): void
+    {
+        $ids = collect($items)->pluck('revision_id');
+        $rules = DB::table('eligibility_rules')->whereIn('revision_id', $ids)->orderBy('node')->get()->groupBy('revision_id');
+        $levels = DB::table('education_levels')->pluck('name', 'id');
+        $tags = DB::table('revision_levels')->whereIn('revision_id', $ids)->get()->groupBy('revision_id');
+        foreach ($items as $item) {
+            $nodes = $rules->get($item->revision_id, collect());
+            [$match, $reasons] = $this->evaluate($nodes->all(), $profile);
+            $allowed = $tags->get($item->revision_id, collect())->pluck('value_id')->all();
+            if (! $allowed && ($id = $levels->search(trim($item->eligibility ?? ''), true)) !== false) {
+                $allowed = [$id];
+            }
+            $names = $levels->only($allowed)->values()->all();
+            $level = $profile['education_level_id'] ?? null;
+            $year = (int) ($profile['year_level'] ?? 0);
+            $item->levelLabel = implode(' or ', $names);
+            $item->hasYearRule = $nodes->contains('field', 'year_level');
+            if ($allowed) {
+                $conflict = ($level && ! in_array((int) $level, $allowed, true))
+                    || ($year >= 3 && $names === ['Senior high school']);
+                if ($conflict) {
+                    $match = 'no';
+                    array_unshift($reasons, ['Education level required: '.$item->levelLabel, 'no']);
+                } elseif (! $level && $match === 'yes' && ! $nodes->contains('field', 'education_level_id')) {
+                    $match = 'unknown';
+                }
+            }
+            $item->match = $match;
+            $item->reasons = $reasons;
+        }
+    }
+
     public function evaluate(array $nodes, array $profile): array
     {
         $children = [];
@@ -14,13 +50,19 @@ final class Eligibility
         foreach (array_reverse($nodes) as $n) {
             $values = $children[$n->node] ?? [];
             $value = $profile[$n->field ?? ''] ?? null;
+            if (($n->field ?? '') === 'academic_program' && $n->operation === 'eq' && is_string($value)) {
+                $value = StudyOptions::program($value);
+                $operand = StudyOptions::program($n->operand);
+            } else {
+                $operand = $n->operand ?? null;
+            }
             $result = match ($n->operation) {
                 'and','or' => $this->group($n->operation, $values),
                 'not' => count($values) !== 1 ? 'clarify' : match ($values[0]) {
                     'yes' => 'no','no' => 'yes',default => $values[0]
                 },
                 'clarify' => 'clarify',
-                default => $values ? 'clarify' : $this->compare($value, $n->operation, $n->operand),
+                default => $values ? 'clarify' : $this->compare($value, $n->operation, $operand),
             };
             $children[$n->parent ?? 0][] = $result;
             $reasons[] = [$n->original, $result];

@@ -16,7 +16,7 @@
 <div class="row account">
 @include('bell')
 @auth
-<a href="/profile" aria-label="Profile"><x-icon name="user-circle"/></a>
+<a href="/profile" aria-label="Profile" @if(request()->routeIs('profile','study','privacy')) aria-current="page" @endif><x-icon name="user-circle"/></a>
 @else
 <a href="/login" class="signin-link">Sign in</a>
 <a href="/register" class="btn join-link">Create account</a>
