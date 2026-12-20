@@ -51,7 +51,7 @@ final class Announcements
 
                 return;
             }
-            $users = DB::table('users')->where('id', '>', $job->last_user_id)->whereIn('id', DB::table('saved_scholarships')->select('user_id')->where('scholarship_id', $event->scholarship_id)->union(DB::table('tracked_applications')->select('user_id')->where('scholarship_id', $event->scholarship_id)))->whereNotNull('email_verified_at')
+            $users = DB::table('users')->where('id', '>', $job->last_user_id)->whereIn('id', DB::table('saved_scholarships')->select('user_id')->where('scholarship_id', $event->scholarship_id))->whereNotNull('email_verified_at')
                 ->where('account_status', 'active')->where('created_at', '<=', $event->recorded_at)
                 ->whereExists(fn ($q) => $q->from('role_user')->join('roles', 'roles.id', '=', 'role_user.role_id')
                     ->whereColumn('role_user.user_id', 'users.id')->where('roles.name', 'student'))
@@ -77,7 +77,7 @@ final class Announcements
         if (! $safety && (! ($preferences->changes_enabled ?? true) || ($preferences->cadence ?? 'immediate') !== 'immediate')) {
             return;
         }
-        if (! DB::table('saved_scholarships')->where($key)->exists() && ! DB::table('tracked_applications')->where($key)->exists()) {
+        if (! DB::table('saved_scholarships')->where($key)->exists()) {
             return;
         }
         $id = (string) Str::uuid();

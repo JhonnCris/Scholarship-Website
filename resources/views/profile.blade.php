@@ -17,9 +17,14 @@
                 @endforeach
             </dl>
             <div class="profile-match">
+                @if(config('discovery.directory_only'))
+                <p>Check the provider’s eligibility rules against your study details. Official pages don’t include individual match results.</p>
+                <a class="btn" href="/search">Explore official pages <x-icon name="arrow-right" size="16"/></a>
+                @else
                 <p>Compare provider requirements with your study profile.</p>
                 <a class="btn" href="/search?matches=1" data-recommendations>Recommended scholarships <x-icon name="arrow-right" size="16"/></a>
                 <span role="status" data-progress></span>
+                @endif
             </div>
         </section>
         <section class="panel profile-settings">

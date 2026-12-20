@@ -1,8 +1,8 @@
 @php
 $mailReady = \App\Identity\MailjetTransport::available();
 [$title,$intro,$button] = match($page) {
- 'login'=>['Sign in','Access your saved scholarships and personal tracker.','Sign in'],
- 'register'=>['Create account','Save scholarships and track your applications for free.','Create account'],
+ 'login'=>['Sign in','Revisit your saved scholarship pages.','Sign in'],
+ 'register'=>['Create account','Save scholarships and find opportunities that fit your studies.','Create account'],
  'forgot'=>['Reset password','Enter your account email to receive reset instructions.','Send reset link'],
  'reset'=>['Choose a password','Choose a new password for your account.','Update password'],
  'verify'=>['Verify your email','Open the verification link in the same browser to continue.',null],

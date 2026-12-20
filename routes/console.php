@@ -2,7 +2,6 @@
 
 use App\AlertMail;
 use App\Catalog\Announcements;
-use App\Catalog\Reminders;
 use App\Discovery\Collection;
 use App\Identity\StaffSecurity;
 use App\Models\User;
@@ -60,10 +59,6 @@ Artisan::command('isko:bootstrap-admin', function (StaffSecurity $security, Goog
     return 0;
 })->purpose('Provision the first verified operator from a trusted interactive terminal');
 
-Artisan::command('isko:reminders', function (Reminders $reminders) {
-    $this->info('Delivered '.$reminders->run());
-});
-Schedule::command('isko:reminders')->everyMinute()->withoutOverlapping(5);
 Artisan::command('isko:announcements', function (Announcements $events) {
     $events->process();
 });

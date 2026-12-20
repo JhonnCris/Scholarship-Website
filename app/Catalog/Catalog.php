@@ -21,6 +21,10 @@ final class Catalog
           WHEN r.opens_on > ?::date THEN 'upcoming'
           WHEN r.confirmed_open AND $deadline IS NOT NULL THEN 'open' ELSE 'unknown' END";
         $publications = DB::table('publication_state as pub');
+        if (config('discovery.directory_only')) {
+            // Fail closed for every database listing, including old direct and outbound URLs.
+            $publications->whereRaw('false');
+        }
         if ($recent) {
             $publications = DB::query()->fromSub($publications->where('status', 'published')->where('published_at', '<=', $now)
                 ->orderByDesc('published_at')->orderByDesc('scholarship_id')->limit(64), 'pub');

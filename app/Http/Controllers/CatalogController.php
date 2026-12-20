@@ -15,6 +15,15 @@ final class CatalogController extends Controller
 
     public function browse(Request $request)
     {
+        if (config('discovery.directory_only')) {
+            if ($request->boolean('matches')) {
+                abort_unless($request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile'), 403);
+
+                return redirect()->route('search');
+            }
+
+            return app(ProviderPageController::class)->index($request, $this->catalog);
+        }
         $home = $request->routeIs('home');
         if ($request->boolean('matches')) {
             abort_unless($request->user()?->hasVerifiedEmail(), 403);
@@ -108,7 +117,6 @@ final class CatalogController extends Controller
         $student = $request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile');
         $owner = ['user_id' => $request->user()?->id, 'scholarship_id' => $item->id];
         $saved = $student && DB::table('saved_scholarships')->where($owner)->exists();
-        $item->tracked = $student && DB::table('tracked_applications')->where($owner)->exists();
 
         return view('details', compact('saved', 'item', 'filters', 'assessment', 'reasons', 'requirements', 'links'));
     }

@@ -3,11 +3,9 @@
 namespace App\Providers;
 
 use App\Identity\MailjetTransport;
-use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 
@@ -38,8 +36,6 @@ class AppServiceProvider extends ServiceProvider
             ->line('Someone requested a password reset for your IskoLink account.')
             ->action('Reset password', route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]))
             ->line('If you did not request this, ignore this email.'));
-
-        Gate::define('manage-own-applications', fn (User $user) => $user->hasPermission('manage-own-applications'));
     }
 
     private function accountMessage(): MailMessage

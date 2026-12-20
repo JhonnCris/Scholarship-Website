@@ -5,8 +5,8 @@ use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\OperationsController;
-use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProviderPageController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SourceController;
 use App\Http\Controllers\StaffController;
@@ -16,6 +16,7 @@ use App\Http\Middleware\Student;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/provider-pages/{key}/visit', [ProviderPageController::class, 'leave'])->middleware('throttle:30,1,provider')->name('provider.leave');
 Route::view('/terms', 'notice', ['terms' => true])->name('terms');
 Route::view('/privacy-notice', 'notice', ['terms' => false])->name('privacy.notice');
 
@@ -46,17 +47,13 @@ Route::middleware('auth')->group(function () {
                 Route::get('/privacy', 'privacyPage')->name('privacy');
                 Route::post('/privacy', 'privacy')->middleware('throttle:4,1,privacy');
             });
-            Route::middleware('can:manage-own-applications')->get('/tracker/{id}/plan', [PlannerController::class, 'show'])->whereNumber('id')->name('planner');
-            Route::middleware('can:manage-own-applications')->post('/tracker/{id}/plan', [PlannerController::class, 'save'])->whereNumber('id');
             Route::get('/notifications', [InboxController::class, 'index'])->name('inbox');
             Route::post('/notifications', [InboxController::class, 'mark']);
+            Route::post('/provider-pages/{key}/bookmark', [ProviderPageController::class, 'bookmark'])->middleware('throttle:30,1,bookmark')->name('provider.bookmark');
             Route::controller(LibraryController::class)->group(function () {
                 Route::get('/saved', 'index')->name('saved');
-                Route::middleware('can:manage-own-applications')->get('/tracker', 'index')->name('tracker');
                 Route::post('/save/{slug}', 'add')->name('save');
-                Route::middleware('can:manage-own-applications')->post('/track/{slug}', 'add')->name('track');
                 Route::post('/saved/{id}/remove', 'remove')->whereNumber('id')->name('unsave');
-                Route::middleware('can:manage-own-applications')->post('/tracker/{id}', 'update')->whereNumber('id')->name('tracker.update');
             });
             Route::controller(ProfileController::class)->group(function () {
                 Route::post('/profile', 'update');

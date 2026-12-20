@@ -59,7 +59,7 @@ final class StudentErasure
             $reports->update(['details' => 'Content removed']);
             foreach (['sessions', 'daily_deliveries', 'notifications', 'saved_searches', 'provider_follows', 'personal_items',
                 'requirement_checks', 'application_status_history', 'application_reminders', 'tracked_applications',
-                'saved_scholarships', 'notification_preferences', 'student_profiles', 'role_user'] as $table) {
+                'saved_scholarships', 'saved_provider_pages', 'notification_preferences', 'student_profiles', 'role_user'] as $table) {
                 DB::table($table)->where('user_id', $id)->delete();
             }
             DB::table('password_reset_tokens')->where('email', $target->email)->delete();

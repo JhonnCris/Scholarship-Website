@@ -3,7 +3,7 @@
     <a class="browse-link" href="/profile"><x-icon name="arrow-left" size="16"/>My profile</a>
     <div class="account-intro">
         <h1>Your study profile</h1>
-        <p class="muted">All fields are optional. We use them to compare your studies with scholarship requirements.</p>
+        <p class="muted">All fields are optional. Keep your study details here for reference when checking scholarship requirements.</p>
     </div>
     <form class="panel study-form stack" method="post">@csrf
         <div class="study-fields">

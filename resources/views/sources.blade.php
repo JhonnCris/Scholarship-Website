@@ -1,5 +1,8 @@
 <x-site active="Administration"><main class="wrap recommendations stack">
 <h1>Trusted sources</h1><a href="/admin/collection">Collection activity</a>
+@if(config('discovery.directory_only'))
+<p>Explore links to official provider websites. These links do not grant collection rights. Collection and replay are disabled.</p>
+@else
 <p>Only authorized URLs may be collected. Publication requires staff review.</p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
@@ -47,4 +50,5 @@
 @endforeach
 @if($items->previousPageUrl())<a href="{{ $items->previousPageUrl() }}">Previous</a>@endif
 @if($items->nextPageUrl())<a href="{{ $items->nextPageUrl() }}">Next</a>@endif
+@endif
 </main></x-site>

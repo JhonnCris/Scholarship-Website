@@ -7,7 +7,6 @@
         @php
             $kind = $types[$notice->type] ?? 'Notification';
             $urgent = in_array($notice->type, ['unsafe', 'removal', 'withdrawal', 'safety'], true);
-            $planner = in_array($notice->type, ['activity', 'deadline'], true);
             $when = Illuminate\Support\Carbon::parse($notice->created_at)->tz('Asia/Manila');
             $label = $notice->read_at ? 'Read' : 'New';
             $toggle = $notice->read_at ? 'Mark unread' : 'Mark as read';
@@ -17,8 +16,7 @@
             <div>
                 <h2 id="notice-{{ $notice->id }}">{{ $kind }}</h2>
                 <p>{{ $notice->title ?? 'Scholarship unavailable' }} · <time datetime="{{ $when->toIso8601String() }}" title="{{ $when->format('M j, Y g:i A') }} PHT">{{ $when->diffForHumans() }}</time></p>
-                @if($urgent)<p>Do not use previously saved application links. Check the current listing before taking action.</p>
-                @elseif($planner)<p>Review your checklist and confirm the current deadline with the provider.</p>@endif
+                @if($urgent)<p>Do not use previously saved application links. Check the current listing before taking action.</p>@endif
             </div>
             <form method="post" class="row">@csrf
                 <input type="hidden" name="id" value="{{ $notice->id }}">
@@ -28,7 +26,7 @@
             </form>
             @if($notice->slug)
                 <a class="notice-link" aria-label="View details · {{ $context }}"
-                   href="{{ $planner ? route('planner',$notice->scholarship_id) : route('details',$notice->slug) }}">
+                   href="{{ route('details',$notice->slug) }}">
                     <span>View details</span><x-icon name="arrow-right"/>
                 </a>
             @endif

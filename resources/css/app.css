@@ -516,3 +516,33 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
  .study-buttons .btn{padding-inline:6px}
  .award-actions>.row>.btn,.award-actions>.row>form{flex:auto}
 }
+
+/* Link-only discovery */
+.directory{display:block;max-width:none;padding:0}
+.directory .hero{border-bottom:var(--line)}
+.directory-body{display:grid;gap:16px;padding-block:34px 106px}
+.directory-body>p{line-height:1.6}
+.directory-filters,.page-save{display:flex;align-items:center;gap:8px}
+.directory-filters{flex-wrap:wrap;margin-bottom:12px}
+.directory-filters a{display:inline-flex;align-items:center;gap:8px;min-height:42px;background:white;border:var(--line);border-radius:8px;color:var(--navy);padding:8px 14px}
+.directory-filters [aria-current]{background:var(--soft);border-color:var(--blue);color:var(--blue);font-weight:650}
+.directory-filters .icon,.page-save .icon{color:inherit}
+.directory-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.directory-list article{width:100%;padding:20px 22px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:8px;border-radius:12px}
+.directory-list h3{font-size:18px;line-height:1.35}
+.directory-list .listing-type{font:var(--label);letter-spacing:0}
+.directory-list .spread{gap:6px;min-height:40px}
+.directory-list footer{display:grid;gap:12px;margin-top:10px;padding-top:14px}
+.directory-list footer>span{color:#50647d;font-size:13px}
+.page-save{padding:8px 4px;background:none;border:0;min-height:42px}
+.page-save:hover{text-decoration:underline}
+.directory-body :focus-visible{scroll-margin-block:90px}
+@media(min-width:901px){.provider-links.directory-types{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1060px){.directory-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.provider-links.directory-types{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){
+ .directory-list,.provider-links.directory-types{grid-template-columns:minmax(0,1fr)}
+ .directory-list article{padding:16px}
+ .directory-filters a{padding:8px 10px}
+ .directory-body{padding-top:22px}
+}

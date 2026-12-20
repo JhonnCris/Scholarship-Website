@@ -12,7 +12,7 @@
 <a href="/admin">Administration</a>
 @else
 @php($personal=auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
-<x-navigation :active="$active" :items="['Home'=>['house','/'],'Explore'=>['compass','/search'],'Open now'=>['calendar-check','/search?status[]=open&sort=deadline']]+($personal?['Saved'=>['bookmark-simple','/saved'],'Tracker'=>['clipboard-text','/tracker']]:[])"/>
+<x-navigation :active="$active" :items="['Home'=>['house','/'],'Explore'=>['compass','/search']]+(config('discovery.directory_only')?[]:['Open now'=>['calendar-check','/search?status[]=open&sort=deadline']])+($personal?['Saved'=>['bookmark-simple','/saved']]:[])"/>
 <div class="row account">
 @include('bell')
 @auth

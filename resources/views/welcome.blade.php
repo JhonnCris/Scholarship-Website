@@ -18,7 +18,7 @@
 <h2>Filter states</h2>
 <div class="row"><x-chip selected>All opportunities</x-chip><x-chip>Government</x-chip><x-chip class="soft">Undergraduate</x-chip></div>
 <h2>Navigation states</h2>
-@php($icons=['Home'=>'house','Explore'=>'compass','Saved'=>'bookmark-simple','Tracker'=>'clipboard-text','Profile'=>'user-circle'])
+@php($icons=['Home'=>'house','Explore'=>'compass','Saved'=>'bookmark-simple','Profile'=>'user-circle'])
 @foreach(['Default','Selected'] as $state)
 <div class="row states"><span>{{ $state }}</span>@foreach($icons as $label=>$icon)<small><x-icon :name="$icon" :fill="$state==='Selected'"/>{{ $label }}</small>@endforeach</div>
 @endforeach

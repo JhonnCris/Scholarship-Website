@@ -20,6 +20,7 @@ final class SourceController extends Controller
         abort_unless($request->user()->hasPermission('run-discovery'), 403);
         $items = DB::table('source_collection_runs as run')->join('source_requests as r', 'r.id', '=', 'run.request_id')
             ->leftJoin('snapshot_receipts as rec', 'rec.run_id', '=', 'run.id')->leftJoin('source_snapshots as snap', 'snap.id', '=', 'rec.snapshot_id')
+            ->when(config('discovery.directory_only'), fn ($q) => $q->where('r.reviewed_url', 'not like', 'https://%.example.test/%'))
             ->orderByDesc('run.id')->simplePaginate(20, ['run.*', 'r.reviewed_url', 'r.method', 'snap.passage']);
 
         return response()->view('activity', compact('items'))->header('Cache-Control', 'private, no-store');
@@ -28,6 +29,7 @@ final class SourceController extends Controller
     public function replay(Request $request, int $id, Collection $collector)
     {
         abort_unless($request->user()->hasPermission('run-discovery'), 403);
+        abort_if(config('discovery.directory_only'), 404);
         abort_if($request->allFiles(), 422);
         $data = $request->validate(['confirm' => 'accepted', 'document' => 'prohibited', 'url' => 'prohibited', 'original_url' => 'prohibited', 'file' => 'prohibited', 'fetch' => 'sometimes|boolean',
             'proposal' => 'required_with:page,evidence,transcription|integer|min:1',
@@ -41,10 +43,11 @@ final class SourceController extends Controller
     public function index(Request $request)
     {
         abort_unless($request->user()->hasPermission('manage-sources'), 403);
-        $providers = DB::table('scholarship_providers')->where('approval', 'approved')->where('valid_until', '>', now('UTC')->toIso8601String())->pluck('name', 'id');
+        $providers = DB::table('scholarship_providers')->when(config('discovery.directory_only'), fn ($q) => $q->where('name', 'not like', 'DEMO · %'))->where('approval', 'approved')->where('valid_until', '>', now('UTC')->toIso8601String())->pluck('name', 'id');
         $items = DB::table('scholarship_sources as s')->join('scholarship_providers as p', 'p.id', '=', 's.provider_id')
             ->leftJoin('source_requests as r', fn ($j) => $j->on('r.source_id', '=', 's.id')->whereRaw('r.id=(select max(id) from source_requests where source_id=s.id)'))
             ->leftJoin('source_approvals as a', 'a.request_id', '=', 'r.id')
+            ->when(config('discovery.directory_only'), fn ($q) => $q->where('p.name', 'not like', 'DEMO · %'))
             ->orderByDesc('s.id')->simplePaginate(15, ['s.id', 's.official_url', 's.approval', 'p.name', 'p.approval as provider_status', 'r.id as proposal', 'r.requested_by', 'r.permission_evidence', 'r.expires_at', 'r.automatic', 'r.method', 'r.access_mode', 'r.interval_minutes', 'a.approved_at']);
 
         return response()->view('sources', compact('providers', 'items'))->header('Cache-Control', 'private, no-store');
@@ -52,6 +55,7 @@ final class SourceController extends Controller
 
     public function change(Request $request, ExactDestination $urls, IndependentApproval $approval, Announcements $events)
     {
+        abort_if(config('discovery.directory_only'), 404);
         $actor = $request->user();
         abort_unless($actor->hasPermission('manage-sources'), 403);
         $data = $request->validate(['action' => 'required|in:register,request,approve,suspend,provider', 'confirm' => 'accepted',

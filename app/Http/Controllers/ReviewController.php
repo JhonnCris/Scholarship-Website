@@ -29,6 +29,9 @@ final class ReviewController extends Controller
         $state = $request->query('state', 'pending');
         abort_unless(in_array($state, ['pending', 'published', 'removed'], true), 422);
         $rows = DB::table('scholarship_revisions as r')->leftJoin('publication_state as p', 'p.scholarship_id', '=', 'r.scholarship_id')
+            ->when(config('discovery.directory_only'), fn ($q) => $q->whereNotExists(fn ($sub) => $sub->from('source_snapshots as e')
+                ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')->join('scholarship_providers as provider', 'provider.id', '=', 'src.provider_id')
+                ->whereColumn('e.id', 'r.snapshot_id')->where('provider.name', 'like', 'DEMO · %')))
             ->select('r.title', 'r.id', 'r.revision_number', 'p.status');
         if ($state === 'pending') {
             $rows->where(fn ($q) => $q->whereNull('p.status')->orWhere('p.status', 'draft')->orWhereColumn('r.revision_number', '>', 'p.revision_number'));
@@ -59,6 +62,7 @@ final class ReviewController extends Controller
             $q->lockForUpdate();
         }
         $item = $q->first(['r.*', 'e.passage', 'e.original_url', 'e.content_hash', 'e.observed_at', 'p.name', 'p.approval as provider_status', 'p.valid_until as provider_expiry', 'src.approval as source_status', 'src.valid_until as source_expiry']);
+        abort_if(config('discovery.directory_only') && str_starts_with($item->name, 'DEMO · '), 404);
         $state = DB::table('publication_state')->where('scholarship_id', $cycle->id)->first();
         $linkQuery = DB::table('scholarship_links')->where('revision_id', $id)->orderBy('id');
         if ($lock) {

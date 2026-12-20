@@ -1,1 +1,1 @@
-<label class="search"><x-icon name="magnifying-glass" size="20"/><input type="search" name="q" aria-label="Search scholarships" placeholder="Search scholarships" enterkeyhint="search" {{ $attributes }}></label>
+<label class="search"><x-icon name="magnifying-glass" size="20"/><input type="search" name="q" aria-label="Search scholarships" enterkeyhint="search" {{ $attributes->merge(['placeholder'=>'Search scholarships']) }}></label>

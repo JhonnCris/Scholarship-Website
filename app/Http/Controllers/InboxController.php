@@ -9,12 +9,26 @@ use Illuminate\Support\Facades\DB;
 
 final class InboxController extends Controller
 {
+    private function notices(Request $request)
+    {
+        $query = DB::table('notifications as n')->where('n.user_id', $request->user()->id)->whereNotIn('n.type', ['activity', 'deadline']);
+        if (config('discovery.directory_only')) {
+            $query->whereNotExists(fn ($q) => $q->from('notification_targets as target')
+                ->join('scholarships as s', 's.id', '=', 'target.scholarship_id')
+                ->join('scholarship_programs as g', 'g.id', '=', 's.program_id')
+                ->join('scholarship_providers as p', 'p.id', '=', 'g.provider_id')
+                ->whereColumn('target.notification_id', 'n.id')->where('p.name', 'like', 'DEMO · %'));
+        }
+
+        return $query;
+    }
+
     public function index(Request $request, Catalog $catalog)
     {
-        $mine = DB::table('notifications as n')->where('n.user_id', $request->user()->id);
+        $mine = $this->notices($request);
         abort_if($request->has('digest'), 404);
         $count = (clone $mine)->whereNull('n.read_at')->count();
-        $types = Announcements::TYPES + ['activity' => 'Application reminder', 'deadline' => 'Deadline reminder', 'publication' => 'New scholarship', 'update' => 'Scholarship update', 'safety' => 'Safety notice'];
+        $types = Announcements::TYPES + ['publication' => 'New scholarship', 'update' => 'Scholarship update', 'safety' => 'Safety notice'];
         $filter = $request->query('category');
         if ($filter !== null) {
             abort_unless(is_string($filter) && isset($types[$filter]), 422);
@@ -31,7 +45,7 @@ final class InboxController extends Controller
     public function mark(Request $request)
     {
         $input = $request->validate(['id' => 'required_unless:state,all|uuid', 'state' => 'required|in:read,unread,all']);
-        $q = DB::table('notifications')->where('user_id', $request->user()->id);
+        $q = $this->notices($request);
         if ($input['state'] === 'all') {
             $q->whereNull('read_at');
         } else {

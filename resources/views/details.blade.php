@@ -51,7 +51,7 @@
                 <p>{{ $item->method==='human'?'Reviewed by a person':'Automatically verified' }} · {{ Illuminate\Support\Carbon::parse($item->checked_at)->tz('Asia/Manila')->format('M j, Y') }}</p>
             </div>
             @if(!isset($links['source']) && !isset($links['application']) && $item->availability==='open')
-                <div class="link-note"><h3>Links unavailable</h3><p>{{ str_starts_with($item->title,'DEMO ·')?'This sample has no live application. You can still practice with the tracker.':'No current source or application link passed the safety checks. Check back later.' }}</p></div>
+                <div class="link-note"><h3>Links unavailable</h3><p>{{ str_starts_with($item->title,'DEMO ·')?'This sample has no live application.':'No current source or application link passed the safety checks. Check back later.' }}</p></div>
             @else
                 @foreach(['application'=>'Apply with provider','source'=>'View official source','contact'=>'Email provider'] as $purpose=>$label)
                 @if(isset($links[$purpose]))

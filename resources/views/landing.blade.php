@@ -6,25 +6,25 @@
             <div class="welcome-copy">
                 <p class="eyebrow"><x-icon name="map-pin" size="20"/>For students in the Philippines</p>
                 <h1>Find a scholarship<br><span>that fits you.</span></h1>
-                <p class="lead">Compare scholarships from verified sources and track your applications in one place.</p>
+                <p class="lead">Explore official scholarship pages from government agencies, universities and foundations across the Philippines.</p>
                 <form class="searchbox" role="search" action="/search" method="get">
                     <x-search :value="$filters['q']??''" maxlength="150"/>
                     <x-button type="submit">Search</x-button>
                 </form>
-                <a href="/search" class="browse-link">Browse all scholarships <x-icon name="arrow-right" size="20"/></a>
+                <a href="/search" class="browse-link">Browse scholarship sources <x-icon name="arrow-right" size="20"/></a>
             </div>
         </div>
     </section>
     <section class="guide" aria-label="How IskoLink works">
         <div class="wrap">
-            <div><x-icon name="seal-check"/><div><h2>Check the source</h2><p>See who offers each scholarship and when it was last verified.</p></div></div>
-            <div><x-icon name="bookmark-simple"/><div><h2>Save your shortlist</h2><p>Bookmark opportunities to revisit benefits and eligibility rules.</p></div></div>
-            <div><x-icon name="clipboard-text"/><div><h2>Track applications</h2><p>Check off documents, set reminders, and follow your progress.</p></div></div>
+            <div><x-icon name="seal-check"/><div><h2>Check the source</h2><p>Check the provider’s website before sharing any information.</p></div></div>
+            <div><x-icon name="bookmark-simple"/><div><h2>Save your shortlist</h2><p>Save pages to revisit when you’re ready to compare requirements.</p></div></div>
+            <div><x-icon name="calendar-blank"/><div><h2>Check deadlines</h2><p>Confirm opening dates and deadlines with each provider.</p></div></div>
         </div>
     </section>
     <section class="wrap providers">
         <h2>Browse by provider</h2>
-        <div class="provider-links">
+        <div @class(['provider-links','directory-types'=>isset($pages)])>
             @foreach($options['type'] as $id=>$name)
                 <a href="{{ route('search',['type'=>[$id]]) }}">
                     <x-provider-icon :type="$name"/>
@@ -40,6 +40,16 @@
             @endforeach
         </div>
     </section>
+    @isset($pages)
+    <section class="wrap latest directory-body">
+        <div class="row spread">
+            <h2>Official scholarship pages</h2>
+            <a class="browse-link" href="/search">See all {{ $pages->count() }} pages <x-icon name="arrow-right" size="16"/></a>
+        </div>
+        <p class="muted">Visit the provider for current openings and eligibility. These links do not confirm application availability.</p>
+        @include('provider-pages',['pages'=>$pages->take(3)])
+    </section>
+    @else
     <section class="wrap latest">
         <div class="row spread">
             <h2>Latest opportunities</h2>
@@ -53,5 +63,6 @@
             @endforelse
         </div>
     </section>
+    @endisset
 </div>
 </x-site>

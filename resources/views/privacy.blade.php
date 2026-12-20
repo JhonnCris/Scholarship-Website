@@ -1,6 +1,6 @@
 <x-site active="Profile"><main class="wrap recommendations stack">
 <a href="/profile">Back to profile</a><h1>Privacy and account</h1>
-<p>Your study profile and application tasks are private. Do not store financial information or application documents here.</p>
+<p>Your study profile and saved scholarships are private. Do not store financial information or application documents here.</p>
 <a href="/study">Review study information</a>
 <h2>Account deletion</h2>
 <p>Request deletion, then confirm permanently with your password. Routine deletion needs no staff approval. A documented retention hold pauses erasure for exceptional review. We remove identifying account details. Restricted audit records retain internal IDs. Earlier backups may still identify you until they expire.</p>
@@ -12,7 +12,7 @@
 <form class="stack" method="post">@csrf
 <input type="hidden" name="request_id" value="{{ $pending }}">
 <input type="hidden" name="confirm" value="1">
-<p>This removes your profile, tracking history and private data, and signs you out everywhere. You cannot undo it.</p>
+<p>This removes your profile, saved scholarships and private data, and signs you out everywhere. You cannot undo it.</p>
 <label>Password to erase<input type="password" name="current_password" required autocomplete="current-password"></label>
 <label><input type="checkbox" name="final_consent" value="1" required> I consent to permanent deletion.</label>
 <x-dialog-actions><x-button type="submit" name="action" value="erase">Erase my account permanently</x-button></x-dialog-actions>

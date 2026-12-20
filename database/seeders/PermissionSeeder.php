@@ -13,7 +13,7 @@ class PermissionSeeder extends Seeder
         $admin = [...$review, 'manage-sources', 'run-discovery', 'remove-listing', 'request-restoration',
             'manage-students', 'view-health', 'view-analytics', 'approve-trust-change'];
         $grants = [
-            'student' => ['manage-own-profile', 'manage-own-applications', 'report-listing'],
+            'student' => ['manage-own-profile', 'report-listing'],
             'reviewer' => $review,
             'administrator' => $admin,
             'super_administrator' => [...$admin, 'manage-staff', 'manage-permissions', 'manage-security',
