@@ -6,7 +6,7 @@ export APP_KEY="$(php -r 'echo "base64:".base64_encode(hash("sha256",getenv("APP
 php artisan package:discover --no-interaction
 php artisan migrate --force --no-interaction
 php artisan db:seed --force --no-interaction
-if [ -n "${QA_ACCESS:-}" ]; then
+if [ -n "${DEMO_STUDENT:-}" ]; then
     php seed-qa.php
 fi
 exec apache2-foreground
