@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Catalog\Announcements;
+use App\Discovery\Collection;
+use App\Models\User;
+use App\Trust\ExactDestination;
+use App\Trust\IndependentApproval;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class SourceController extends Controller
+{
+    private const POLICY = 'registry-v1';
+
+    public function activity(Request $request)
+    {
+        abort_unless($request->user()->hasPermission('run-discovery'), 403);
+        $items = DB::table('source_collection_runs as run')->join('source_requests as r', 'r.id', '=', 'run.request_id')
+            ->leftJoin('snapshot_receipts as rec', 'rec.run_id', '=', 'run.id')->leftJoin('source_snapshots as snap', 'snap.id', '=', 'rec.snapshot_id')
+            ->orderByDesc('run.id')->simplePaginate(20, ['run.*', 'r.reviewed_url', 'r.method', 'snap.passage']);
+
+        return response()->view('activity', compact('items'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function replay(Request $request, int $id, Collection $collector)
+    {
+        abort_unless($request->user()->hasPermission('run-discovery'), 403);
+        abort_if($request->allFiles(), 422);
+        $data = $request->validate(['confirm' => 'accepted', 'document' => 'prohibited', 'url' => 'prohibited', 'original_url' => 'prohibited', 'file' => 'prohibited', 'fetch' => 'sometimes|boolean',
+            'proposal' => 'required_with:page,evidence,transcription|integer|min:1',
+            'page' => 'required_with:proposal|string|max:60', 'evidence' => 'required_with:proposal|string|min:12|max:5000',
+            'transcription' => 'required_with:proposal|string|min:12|max:12000']);
+        $citation = isset($data['proposal']) ? $request->only('proposal', 'page', 'evidence', 'transcription') : null;
+
+        return redirect()->route('activity')->with('status', $collector->replay($id, 'manual', $citation, $request->boolean('fetch')));
+    }
+
+    public function index(Request $request)
+    {
+        abort_unless($request->user()->hasPermission('manage-sources'), 403);
+        $providers = DB::table('scholarship_providers')->where('approval', 'approved')->where('valid_until', '>', now('UTC')->toIso8601String())->pluck('name', 'id');
+        $items = DB::table('scholarship_sources as s')->join('scholarship_providers as p', 'p.id', '=', 's.provider_id')
+            ->leftJoin('source_requests as r', fn ($j) => $j->on('r.source_id', '=', 's.id')->whereRaw('r.id=(select max(id) from source_requests where source_id=s.id)'))
+            ->leftJoin('source_approvals as a', 'a.request_id', '=', 'r.id')
+            ->orderByDesc('s.id')->simplePaginate(15, ['s.id', 's.official_url', 's.approval', 'p.name', 'p.approval as provider_status', 'r.id as proposal', 'r.requested_by', 'r.permission_evidence', 'r.expires_at', 'r.automatic', 'r.method', 'r.access_mode', 'r.interval_minutes', 'a.approved_at']);
+
+        return response()->view('sources', compact('providers', 'items'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function change(Request $request, ExactDestination $urls, IndependentApproval $approval, Announcements $events)
+    {
+        $actor = $request->user();
+        abort_unless($actor->hasPermission('manage-sources'), 403);
+        $data = $request->validate(['action' => 'required|in:register,request,approve,suspend,provider', 'confirm' => 'accepted',
+            'id' => 'required_unless:action,register|integer|min:1', 'provider' => 'required_if:action,register|integer|min:1',
+            'url' => 'required_if:action,register|string|max:1500', 'evidence' => 'required_if:action,request,suspend,provider|string|min:12|max:3000',
+            'method' => 'required_if:action,request|in:structured,html,rss,transcription', 'access_mode' => 'sometimes|in:fetch,replay', 'interval' => 'required_if:action,request|integer|min:60|max:43200',
+            'automatic' => 'prohibited', 'proposal' => 'required_if:action,approve|integer|min:1']);
+        DB::transaction(function () use ($data, $actor, $urls, $approval, $events) {
+            $a = $data['action'];
+            $now = now('UTC')->toIso8601String();
+            if ($a === 'register') {
+                $url = $data['url'];
+                abort_unless(DB::table('scholarship_providers')->where('id', $data['provider'])->where('approval', 'approved')->where('valid_until', '>', $now)->exists(), 409);
+                if (! $urls->permits($url, strtolower((string) parse_url($url, PHP_URL_HOST)), $url)) {
+                    throw ValidationException::withMessages(['url' => 'Enter an exact public HTTPS source URL.']);
+                }
+                DB::table('scholarship_sources')->insertOrIgnore(['provider_id' => $data['provider'], 'official_url' => $url, 'approval' => 'pending']);
+
+                return;
+            }
+            $source = DB::table('scholarship_sources')->where('id', $data['id'])->lockForUpdate()->first();
+            abort_unless($source, 404);
+            $provider = DB::table('scholarship_providers')->where('id', $source->provider_id)->lockForUpdate()->first();
+            if (in_array($a, ['suspend', 'provider'], true)) {
+                $wide = $a === 'provider';
+                abort_if(($wide ? $provider : $source)->approval === 'revoked', 409);
+                if (($wide ? $provider : $source)->approval === 'suspended') {
+                    return;
+                }
+                $action = DB::table('trust_restrictions')->insertGetId([($wide ? 'provider_id' : 'source_id') => ($wide ? $provider : $source)->id, 'actor_id' => $actor->id, 'reason' => $data['evidence']]);
+                DB::table($wide ? 'scholarship_providers' : 'scholarship_sources')->where('id', ($wide ? $provider : $source)->id)->update(['approval' => 'suspended']);
+                $affected = DB::table('publication_state as pub')->join('scholarship_revisions as r', fn ($j) => $j->on('r.scholarship_id', '=', 'pub.scholarship_id')->on('r.revision_number', '=', 'pub.revision_number'))
+                    ->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')
+                    ->where('pub.status', 'published')->where($wide ? 'src.provider_id' : 'src.id', $wide ? $provider->id : $source->id);
+                foreach ($affected->pluck('r.id') as $id) {
+                    $events->record($id, 'unsafe', $action);
+                }
+
+                return;
+            }
+            abort_unless($source->approval !== 'revoked' && $provider->approval === 'approved' && $provider->valid_until && now()->lt($provider->valid_until), 409);
+            if ($a === 'request') {
+                abort_if($data['method'] === 'transcription' && ($data['access_mode'] ?? 'replay') !== 'replay', 422);
+                DB::table('source_requests')->insert(['source_id' => $source->id, 'requested_by' => $actor->id, 'reviewed_url' => $source->official_url,
+                    'access_mode' => $data['access_mode'] ?? 'replay', 'permission_evidence' => $data['evidence'], 'method' => $data['method'], 'adapter_version' => $data['method'].'-v1',
+                    'interval_minutes' => $data['interval'], 'policy_version' => self::POLICY, 'automatic' => false,
+                    'expires_at' => now('UTC')->addDays(30)->min($provider->valid_until)->toIso8601String()]);
+
+                return;
+            }
+            $proposal = DB::table('source_requests')->where('source_id', $source->id)->orderByDesc('id')->first();
+            abort_unless($proposal && $proposal->id === (int) $data['proposal'] && $proposal->reviewed_url === $source->official_url && now()->lt($proposal->expires_at), 409);
+            abort_unless(in_array($proposal->method, ['structured', 'html', 'rss', 'transcription'], true) && ! $proposal->automatic && $proposal->access_mode !== 'upload' && ($proposal->method !== 'transcription' || $proposal->access_mode === 'replay'), 409);
+            $requester = User::query()->findOrFail($proposal->requested_by);
+            abort_unless($approval->eligible($requester, $actor, $proposal->policy_version, self::POLICY) && $requester->hasPermission('manage-sources'), 403);
+            abort_if(DB::table('trust_restrictions')->where('source_id', $source->id)->where('occurred_at', '>=', $proposal->requested_at)->exists() ||
+                DB::table('source_approvals')->where('request_id', $proposal->id)->exists(), 409);
+            DB::table('source_approvals')->insert(['request_id' => $proposal->id, 'approved_by' => $actor->id]);
+            DB::table('scan_schedule')->where('source_id', $source->id)->where('failures', '>=', 3)->update(['failures' => 0]);
+            DB::table('scholarship_sources')->where('id', $source->id)->update(['approval' => 'approved', 'valid_until' => $proposal->expires_at]);
+        }, 3);
+
+        return redirect()->route('sources')->with('status', 'Source decision recorded.');
+    }
+}

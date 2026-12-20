@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Catalog\Catalog;
+use App\Catalog\Eligibility;
+use App\Catalog\Outbound;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+final class CatalogController extends Controller
+{
+    public function __construct(private Catalog $catalog, private Outbound $outbound) {}
+
+    public function browse(Request $request)
+    {
+        $home = $request->routeIs('home');
+        if ($request->boolean('matches')) {
+            abort_unless($request->user()?->hasVerifiedEmail(), 403);
+
+            return $this->matches($request, app(Eligibility::class));
+        }
+        $filters = $this->catalog->validate($request->query());
+        $size = $home ? 3 : 10;
+        $query = $this->catalog->search($filters);
+        $items = null;
+        if (($filters['sort'] ?? 'newest') === 'newest' && (int) ($filters['page'] ?? 1) === 1) {
+            // Only a full first page plus its lookahead proves older rows cannot change this result.
+            $items = $this->catalog->search($filters, true)->simplePaginate($size);
+        }
+        if (! $items?->hasMorePages()) {
+            $items = $query->simplePaginate($size);
+        }
+        $items->appends($filters);
+
+        return view('catalog', compact('home', 'filters', 'items') + ['options' => $this->catalog->options()]);
+    }
+
+    private function matches(Request $request, Eligibility $eligibility)
+    {
+        abort_unless($request->user()->hasPermission('manage-own-profile'), 403);
+        $profile = $this->profile($request);
+        $page = (int) ($this->catalog->validate($request->only('page'))['page'] ?? 1);
+        $skip = ($page - 1) * 10;
+        $items = [];
+        $query = $this->catalog->search(['status' => ['open', 'upcoming'], 'sort' => 'deadline'])
+            ->whereNotNull('deadline')->where('deadline', '>=', now('Asia/Manila')->toDateString())
+            ->where(fn ($q) => $q->whereNull('deadline_at')->orWhere('deadline_at', '>', now('UTC')->format('Y-m-d H:i:sP')));
+        try {
+            for ($batch = 1; ; $batch++) {
+                $rows = (clone $query)->forPage($batch, 100)->get();
+                if ($rows->isEmpty()) {
+                    break;
+                }
+                $rules = DB::table('eligibility_rules')->whereIn('revision_id', $rows->pluck('revision_id'))
+                    ->orderBy('node')->get()->groupBy('revision_id');
+                foreach ($rows as $item) {
+                    [$item->match] = $eligibility->evaluate($rules->get($item->revision_id, collect())->all(), $profile);
+                    if ($item->match === 'no' || $skip-- > 0) {
+                        continue;
+                    }
+                    $items[] = $item;
+                    if (count($items) > 10) {
+                        break 2;
+                    }
+                }
+                if (count($rows) < 100) {
+                    break;
+                }
+            }
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return response()->view('catalog', ['home' => false, 'matches' => true, 'failed' => true], 503)->header('Cache-Control', 'private, no-store');
+        }
+        $incomplete = empty($profile['education_level_id']) || empty($profile['region_id']);
+
+        return response()->view('catalog', compact('items', 'page', 'incomplete') + ['home' => false, 'matches' => true])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function profile(Request $request): array
+    {
+        return (array) DB::table('student_profiles')->where('user_id', $request->user()->id)
+            ->first(['education_level_id', 'region_id', 'academic_program', 'year_level', 'receiving_scholarship']);
+    }
+
+    public function details(Request $request, string $slug, Eligibility $eligibility)
+    {
+        $item = $this->catalog->forSlug($slug)->first();
+        abort_unless($item, 404);
+        $filters = $this->catalog->validate($request->query());
+        $profile = [];
+        if ($request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile')) {
+            $profile = $this->profile($request);
+        }
+        $rules = DB::table('eligibility_rules')->where('revision_id', $item->revision_id)->orderBy('node')->get()->all();
+        [$assessment,$reasons] = $eligibility->evaluate($rules, $profile);
+        $requirements = DB::table('revision_requirements')->where('revision_id', $item->revision_id)->orderBy('requirement')->pluck('requirement');
+        $links = [];
+        foreach (['source', 'application'] as $purpose) {
+            $link = $this->outbound->approved($item, $purpose);
+            if ($link) {
+                $links[$purpose] = ['host' => $link->host, 'id' => $link->id, 'version' => $link->version, 'checked' => $link->checked];
+            }
+        }
+
+        $saved = $request->user()?->hasVerifiedEmail() && DB::table('saved_scholarships')->where('user_id', $request->user()->id)->where('scholarship_id', $item->id)->exists();
+
+        return view('details', compact('saved', 'item', 'filters', 'assessment', 'reasons', 'requirements', 'links'));
+    }
+
+    public function leave(Request $request, string $slug, string $purpose, int $id)
+    {
+        $request->validate(['confirm' => 'accepted']);
+        $item = $this->catalog->forSlug($slug)->first();
+        abort_unless($item, 404);
+        $link = $this->outbound->approved($item, $purpose);
+        abort_unless($link && $request->input('version') === $link->version && $link->id === $id && $request->string('host')->toString() === $link->host, 409, 'Destination changed or unavailable. Return to the listing.');
+
+        return redirect()->away($link->url, 303, ['Referrer-Policy' => 'no-referrer', 'Cache-Control' => 'no-store']);
+    }
+}

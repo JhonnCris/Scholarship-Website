@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IskoLink · Administration</title>
+@vite(['resources/css/app.css','resources/js/app.js'])
+</head>
+<body class="accounts administration">
+<header><span class="wordmark">IskoLink.</span><span class="muted">Administration</span></header>
+<main>
+@guest
+<h1>Reviewer sign-in</h1>
+<p class="muted">Sign in to return to the administration workspace.</p>
+<form action="{{ route('staff.login') }}" method="post" class="stack">
+@csrf
+<x-field type="email" label="Email address" name="email" placeholder="reviewer@example.com" autocomplete="username" required/>
+<x-field type="password" label="Password" name="password" placeholder="Enter password" autocomplete="current-password" required/>
+<x-field type="password" label="Authenticator or recovery code" name="factor" autocomplete="one-time-code" required/>
+<x-button type="submit">Sign in</x-button>
+</form>
+@else
+<h1>Account activity</h1><a href="/admin/operations">Operations</a><a href="/admin/reviews">Scholarship verification</a>@if(auth()->user()->hasPermission('manage-sources'))<a href="/admin/sources">Trusted sources</a>@endif
+@if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
+@if($errors->any())<x-state type="error">{{ $errors->first() }}</x-state>@endif
+@if(auth()->user()->hasPermission('manage-staff'))
+<x-button data-dialog="invite">Invite staff</x-button>
+<x-dialog id="invite" title="Invite a staff member">
+<form class="stack" action="{{ route('staff.invite') }}" method="post">@csrf
+<x-field type="email" name="email" label="Verified staff email" required/>
+<x-field name="role" label="Role" :options="['reviewer'=>'Reviewer','administrator'=>'Administrator','super_administrator'=>'Super administrator']" required/>
+<label class="row"><input type="checkbox" name="confirm" value="1" required>I verified this operator and role.</label>
+<x-button type="submit">Send invitation</x-button></form></x-dialog>
+@endif
+@if($accounts)
+<h2>Accounts</h2>
+@foreach($accounts as $account)
+<article>
+<h3>{{ $account->email }}</h3><p>{{ ucfirst($account->account_status) }}</p>
+@if($account->pending_id && \App\Identity\StudentErasure::held($account->id))
+<p>Exceptional retention hold · Review the documented basis with the privacy officer. The student must confirm erasure after release.</p>
+@endif
+@if($account->id!==auth()->id())
+<x-button secondary data-dialog="action-{{ $account->id }}">Manage access</x-button>
+<x-dialog id="action-{{ $account->id }}" title="Manage access">
+<form action="{{ route('staff.restrict') }}" method="post" class="stack">
+@csrf
+<input type="hidden" name="account" value="{{ $account->id }}">
+<p>{{ $account->email }}</p>
+<label>Action<select name="action" required><option value="">Choose an action</option>
+<option value="revoke">Revoke sessions</option>
+@if($account->account_status==='active')<option value="suspend">Suspend account</option>
+@elseif($account->account_status==='suspended')<option value="restore">Restore account</option>@endif
+</select></label>
+<label class="row"><input type="checkbox" name="confirm" value="1" required>Confirm this account change</label>
+<x-button type="submit">Confirm</x-button>
+</form></x-dialog>
+@endif
+</article>
+@endforeach
+<div class="row">
+@if($accounts->previousPageUrl())<a href="{{ $accounts->previousPageUrl() }}">Previous</a>@endif
+@if($accounts->nextPageUrl())<a href="{{ $accounts->nextPageUrl() }}">Next</a>@endif
+</div>
+@endif
+@foreach($events as $event)
+<p>{{ ucfirst($event->event) }} · {{ Illuminate\Support\Carbon::parse($event->occurred_at)->tz('Asia/Manila')->format('M j, Y H:i T') }}</p>
+@endforeach
+<x-button data-dialog="logout" secondary>Sign out</x-button>
+<x-dialog id="logout" title="Sign out of administration?">
+<form action="{{ route('logout') }}" method="post">@csrf<x-button type="submit">Sign out</x-button></form>
+</x-dialog>
+@endguest
+</main>
+</body>
+</html>
+
+
+
+

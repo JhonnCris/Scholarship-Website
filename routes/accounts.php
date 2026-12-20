@@ -1,0 +1,96 @@
+<?php
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\InboxController;
+use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\PlannerController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SourceController;
+use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StudyController;
+use App\Http\Middleware\PrivilegedSession;
+use App\Http\Middleware\Student;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function () {
+    Route::view('/login', 'account', ['page' => 'login'])->name('login');
+    Route::view('/register', 'account', ['page' => 'register'])->name('register');
+    Route::view('/forgot-password', 'account', ['page' => 'forgot'])->name('password.request');
+    Route::get('/reset-password/{token}', fn (string $token) => view('account', ['page' => 'reset', 'token' => $token]))->name('password.reset');
+    Route::post('/login', [AccountController::class, 'login'])->middleware('throttle:5,1,account1');
+    Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:5,1,account2');
+    Route::post('/forgot-password', [AccountController::class, 'forgot'])->middleware('throttle:3,1,account3')->name('password.email');
+    Route::post('/reset-password', [AccountController::class, 'reset'])->middleware('throttle:5,1,account4')->name('password.update');
+});
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AccountController::class, 'logout'])->name('logout');
+    Route::middleware(Student::class)->group(function () {
+        Route::view('/email/verify', 'account', ['page' => 'verify'])->name('verification.notice');
+        Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+            $request->fulfill();
+
+            return redirect()->route('study');
+        })->middleware(['signed', 'throttle:6,1,account5'])->name('verification.verify');
+        Route::post('/email/verification-notification', [AccountController::class, 'resend'])
+            ->middleware('throttle:3,1,account6')->name('verification.send');
+        Route::middleware('verified')->group(function () {
+            Route::controller(OperationsController::class)->group(function () {
+                Route::post('/privacy/export', 'export')->middleware('throttle:3,1,export');
+                Route::get('/privacy', 'privacyPage')->name('privacy');
+                Route::post('/privacy', 'privacy')->middleware('throttle:4,1,privacy');
+            });
+            Route::middleware('can:manage-own-applications')->get('/tracker/{id}/plan', [PlannerController::class, 'show'])->whereNumber('id')->name('planner');
+            Route::middleware('can:manage-own-applications')->post('/tracker/{id}/plan', [PlannerController::class, 'save'])->whereNumber('id');
+            Route::get('/notifications', [InboxController::class, 'index'])->name('inbox');
+            Route::post('/notifications', [InboxController::class, 'mark']);
+            Route::controller(LibraryController::class)->group(function () {
+                Route::get('/saved', 'index')->name('saved');
+                Route::middleware('can:manage-own-applications')->get('/tracker', 'index')->name('tracker');
+                Route::post('/save/{slug}', 'add')->name('save');
+                Route::middleware('can:manage-own-applications')->post('/track/{slug}', 'add')->name('track');
+                Route::post('/saved/{id}/remove', 'remove')->whereNumber('id')->name('unsave');
+                Route::middleware('can:manage-own-applications')->post('/tracker/{id}', 'update')->whereNumber('id')->name('tracker.update');
+            });
+            Route::controller(ProfileController::class)->group(function () {
+                Route::post('/profile', 'update');
+                Route::post('/sessions/revoke', 'revoke')->middleware('throttle:5,1,account7')->name('sessions.revoke');
+            });
+            Route::view('/profile', 'account', ['page' => 'profile'])->name('profile');
+            Route::get('/study', [StudyController::class, 'edit'])->name('study');
+            Route::post('/study', [StudyController::class, 'save']);
+        });
+    });
+});
+
+Route::view('/admin/login', 'staff')->middleware('guest')->name('staff.login');
+Route::post('/admin/login', [StaffController::class, 'login'])->middleware(['guest', 'throttle:5,1,account8']);
+Route::get('/admin', [StaffController::class, 'home'])->middleware(['auth', PrivilegedSession::class])->name('staff');
+
+Route::post('/admin/accounts', [StaffController::class, 'restrict'])
+    ->middleware(['auth', PrivilegedSession::class, 'throttle:10,1,account9'])->name('staff.restrict');
+
+Route::post('/admin/invite', [InvitationController::class, 'send'])->middleware(['auth', PrivilegedSession::class, 'throttle:5,1,invite'])->name('staff.invite');
+Route::middleware(['guest', 'signed', 'throttle:10,1,enroll'])->group(function () {
+    Route::get('/staff/enroll/{invitation}', [InvitationController::class, 'open'])->whereUuid('invitation')->name('staff.enroll');
+    Route::post('/staff/enroll/{invitation}', [InvitationController::class, 'accept'])->whereUuid('invitation');
+});
+Route::middleware(['auth', PrivilegedSession::class])->controller(ReviewController::class)->group(function () {
+    Route::get('/admin/reviews', 'index')->name('reviews');
+    Route::get('/admin/reviews/{id}', 'show')->whereNumber('id')->name('review');
+    Route::post('/admin/reviews/{id}/destination', 'approveLink')->whereNumber('id')->middleware('throttle:15,1,destination')->name('review.destination');
+    Route::post('/admin/reviews/{id}', 'decide')->whereNumber('id')->middleware('throttle:30,1,reviews');
+});
+Route::middleware(['auth', PrivilegedSession::class])->controller(SourceController::class)->group(function () {
+    Route::get('/admin/collection', 'activity')->name('activity');
+    Route::post('/admin/collection/{id}', 'replay')->whereNumber('id')->middleware('throttle:5,1,replay')->name('replay');
+    Route::get('/admin/sources', 'index')->name('sources');
+    Route::post('/admin/sources', 'change')->middleware('throttle:20,1,sources');
+});
+Route::middleware(['auth', PrivilegedSession::class])->controller(OperationsController::class)->group(function () {
+    Route::get('/admin/operations', 'dashboard')->name('operations');
+    Route::post('/admin/operations', 'decide')->middleware('throttle:30,1,operations');
+});
