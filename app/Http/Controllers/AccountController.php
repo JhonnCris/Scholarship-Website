@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\MailjetTransport;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AccountController extends Controller
 {
@@ -28,10 +30,22 @@ class AccountController extends Controller
     {
         $email = $this->email($request);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'suffix' => ['nullable', 'string', 'max:15'],
             'password' => self::PASSWORD,
             'terms' => 'accepted',
         ]);
+        $data['name'] = implode(' ', array_filter([
+            $data['first_name'], $data['middle_name'] ?? null, $data['last_name'], $data['suffix'] ?? null,
+        ], fn ($part) => $part !== null));
+        if (mb_strlen($data['name']) > 100) {
+            throw ValidationException::withMessages(['first_name' => 'Keep your full name within 100 characters, including spaces.']);
+        }
+        if (! MailjetTransport::available()) {
+            throw ValidationException::withMessages(['email' => 'Registration is paused until email delivery is available.']);
+        }
         try {
             $user = DB::transaction(function () use ($data, $email) {
                 $user = User::query()->create(['name' => $data['name'], 'email' => $email, 'password' => $data['password']]);
@@ -53,8 +67,17 @@ class AccountController extends Controller
 
     public function resend(Request $request): RedirectResponse
     {
-        if (! $request->user()->hasVerifiedEmail() && $this->mailAvailable()) {
-            $request->user()->sendEmailVerificationNotification();
+        $student = $request->user();
+        if (! $student->hasVerifiedEmail() && MailjetTransport::available()) {
+            $send = function () use ($student, $request) {
+                try {
+                    $student->sendEmailVerificationNotification();
+                    $request->session()->flash('status', 'Verification email requested. Check your inbox and spam folder.');
+                } catch (TransportExceptionInterface) {
+                    $request->session()->flash('status', 'We couldn’t send the email. Your account is saved. Try resending later.');
+                }
+            };
+            DB::afterCommit($send);
         }
 
         return redirect()->route('verification.notice');
@@ -93,10 +116,17 @@ class AccountController extends Controller
     public function forgot(Request $request): RedirectResponse
     {
         $email = $this->email($request);
-        if (! $this->mailAvailable()) {
+        if (! MailjetTransport::available()) {
             return back()->withErrors(['email' => 'Email delivery is not configured in this environment.']);
         }
-        Password::sendResetLink(['email' => $email, 'account_status' => 'active']);
+        $user = User::query()->where('email', $email)->first();
+        if (! MailjetTransport::configured() || ($user?->hasRole('student') && ! $user->hasRole('administrator', 'super_administrator', 'reviewer'))) {
+            try {
+                Password::sendResetLink(['email' => $email, 'account_status' => 'active']);
+            } catch (TransportExceptionInterface) {
+                // Keep the same response for missing, rate-limited and undeliverable addresses.
+            }
+        }
 
         return back()->with('inbox', true);
     }
@@ -120,10 +150,5 @@ class AccountController extends Controller
         }
 
         return redirect()->route('login')->with('status', 'Password updated. Sign in to continue.');
-    }
-
-    private function mailAvailable(): bool
-    {
-        return app()->runningUnitTests() || ! in_array(config('mail.default'), ['array', 'log'], true);
     }
 }

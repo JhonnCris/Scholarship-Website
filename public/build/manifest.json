@@ -8,7 +8,7 @@
     "src": "node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-C2pjwvVw.css",
+    "file": "assets/app-Gd_03MMV.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -17,7 +17,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-5RHMTrJP.js",
+    "file": "assets/app-wgBY7yc3.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

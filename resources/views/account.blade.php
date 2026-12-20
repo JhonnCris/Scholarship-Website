@@ -1,10 +1,11 @@
 @php
+$mailReady = \App\Identity\MailjetTransport::available();
 [$title,$intro,$button] = match($page) {
  'login'=>['Sign in','Access your saved scholarships and personal tracker.','Sign in'],
  'register'=>['Create account','Save scholarships and track your applications for free.','Create account'],
  'forgot'=>['Reset password','Enter your account email to receive reset instructions.','Send reset link'],
  'reset'=>['Choose a password','Choose a new password for your account.','Update password'],
- 'verify'=>['Verify your email','Verify your email address before continuing.',null],
+ 'verify'=>['Verify your email','Open the verification link in the same browser to continue.',null],
  'profile'=>['My profile','Manage your IskoLink account and study preferences.',null],
  'study'=>['Your study profile','Optional education details help us find relevant scholarships.',null],
 };
@@ -18,10 +19,10 @@
 <title>{{ $title }} · IskoLink</title>
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
-<body @class(['accounts','auth-page'=>!!$button])>
+<body @class(['accounts','auth-page'=>!!$button || $page==='verify'])>
 <header>
 <a href="/" class="wordmark">IskoLink.</a>
-@if($button)
+@if($button || $page==='verify')
 <a class="browse-link" href="/"><x-icon name="arrow-left" size="16"/>Back to home</a>
 @else
 <a class="back row" href="{{ $page==='forgot'?route('login'):'/' }}"><x-icon name="arrow-left"/>{{ $title }}</a>
@@ -34,20 +35,45 @@
 @endif
 </header>
 <main>
+@if(in_array($page,['register','verify']))
+<ol class="signup-progress" aria-label="Account setup">
+    @foreach(['Details','Security','Verify'] as $step)
+        <li @if($page==='verify'?$loop->last:$loop->first) aria-current="step" @endif>{{ $step }}</li>
+    @endforeach
+</ol>
+@endif
 <div class="account-intro">
     <h1>{{ $title }}</h1>
-    <p class="muted">{{ $intro }}</p>
+    @if($page!=='verify' || $mailReady)<p class="muted">{{ $intro }}</p>@endif
 </div>
 @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
 @if($button)
-@if($page==='register' && in_array(config('mail.default'),['array','log']))
-<p class="qa-hint">Use fictional details only. Test emails won’t be delivered.</p>
+@if(in_array($page,['register','forgot']) && !$mailReady)
+<p class="qa-hint">Email is paused. {{ $page==='register'?'You can preview the steps or sign in with a test account.':'Please try again later.' }}</p>
+@elseif($page==='register' && app()->environment('staging'))
+<p class="qa-hint">Use a test inbox you control and fictional student details.</p>
 @endif
 <form class="stack" method="post" action="{{ $page==='reset'?route('password.update'):url()->current() }}">
 @csrf
-@if($page==='register')<x-field label="Full name" name="name" :value="old('name')" autocomplete="name" required placeholder="Student name"/>@endif
+@if($page==='register')
+<fieldset class="signup-step" data-details>
+    <legend>Personal details</legend>
+    <div class="name-fields">
+        <x-field label="First name" name="first_name" :value="old('first_name')" autocomplete="given-name" maxlength="100" required/>
+        <x-field label="Middle name (optional)" name="middle_name" :value="old('middle_name')" autocomplete="additional-name" maxlength="100"/>
+        <x-field label="Last name" name="last_name" :value="old('last_name')" autocomplete="family-name" maxlength="100" required/>
+        <x-field label="Suffix (optional)" name="suffix" :value="old('suffix')" autocomplete="honorific-suffix" placeholder="Jr., III" maxlength="15"/>
+    </div>
+@endif
 @if($page==='reset')<input type="hidden" name="token" value="{{ $token }}">@endif
 <x-field label="Email address" name="email" type="email" autocomplete="email" placeholder="student@example.com" :value="old('email',request()->string('email')->toString())" required/>
+@if($page==='register')
+    <x-button data-next hidden>Continue <x-icon name="arrow-right" size="16"/></x-button>
+</fieldset>
+<fieldset class="signup-step" data-security>
+    <legend>Account security</legend>
+    <div class="signup-identity"><span data-address></span><button type="button" data-back hidden>Edit details</button></div>
+@endif
 @if($page!=='forgot')
 <div class="password-block">
     <div class="row spread">
@@ -70,7 +96,8 @@
 @error('terms')<x-state type="error">{{ $message }}</x-state>@enderror
 @endif
 @if($page==='login')<input type="hidden" name="scholarship" value="{{ is_string(request('scholarship')) ? request('scholarship') : '' }}">@endif
-<x-button type="submit">{{ $button }}</x-button>
+<x-button type="submit" :disabled="in_array($page,['register','forgot']) && !$mailReady">{{ $button }}</x-button>
+@if($page==='register')</fieldset>@endif
 </form>
 <div class="auth-switch">
     @if($page==='login')
@@ -82,10 +109,11 @@
     @endif
 </div>
 @elseif($page==='verify')
-@if(in_array(config('mail.default'),['array','log']))
-<x-state type="error">Email delivery is unavailable in this test environment.</x-state>
+<div class="verify-address"><x-icon name="envelope-simple"/><strong>{{ auth()->user()->email }}</strong></div>
+@if(!$mailReady)
+<p class="qa-hint">Email is paused. Your account is saved. Sign in again when delivery resumes to request a new link.</p>
 @else
-<form action="{{ route('verification.send') }}" method="post">@csrf<x-button type="submit">Resend email</x-button></form>
+<form class="stack" action="{{ route('verification.send') }}" method="post">@csrf<x-button type="submit">Resend email</x-button></form>
 @endif
 @elseif($page==='study')
 <form class="stack" method="post">@csrf
@@ -113,12 +141,12 @@
 @endif
 @if(in_array($page,['profile','verify']))
 <x-button data-dialog="logout" secondary>Sign out</x-button>
-<x-dialog id="logout" title="Sign out?"><p>Your account information will remain saved.</p>
-<form action="{{ route('logout') }}" method="post">@csrf<x-button type="submit">Sign out</x-button></form></x-dialog>
+<x-dialog id="logout" title="Sign out?"><p>You’ll need to sign in again on this device. Your saved scholarships and application progress will stay in your account.</p>
+<form action="{{ route('logout') }}" method="post">@csrf<x-dialog-actions><x-button type="submit">Sign out</x-button></x-dialog-actions></form></x-dialog>
 @endif
 @if(session('inbox'))
 <x-dialog id="inbox" title="Check your inbox"><p>If an account exists for that email, a reset link will be sent.</p>
-<a class="btn secondary" href="{{ route('login') }}">Back to sign in</a></x-dialog>
+<x-dialog-actions><a class="btn" href="{{ route('login') }}">Back to sign in</a></x-dialog-actions></x-dialog>
 @endif
 </main>
 </body></html>

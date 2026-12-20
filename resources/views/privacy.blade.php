@@ -15,7 +15,7 @@
 <p>This removes your profile, tracking history and private data, and signs you out everywhere. You cannot undo it.</p>
 <label>Password to erase<input type="password" name="current_password" required autocomplete="current-password"></label>
 <label><input type="checkbox" name="final_consent" value="1" required> I consent to permanent deletion.</label>
-<x-button type="submit" name="action" value="erase">Erase my account permanently</x-button>
+<x-dialog-actions><x-button type="submit" name="action" value="erase">Erase my account permanently</x-button></x-dialog-actions>
 </form></x-dialog>
 @endif
 @if($pending)<p role="status">A deletion request is pending.</p>@endif
@@ -25,8 +25,8 @@
 <form class="stack" method="post">@csrf
 <x-field type="password" name="current_password" label="Current password" autocomplete="current-password" required/>
 <label class="row"><input type="checkbox" name="confirm" value="1" required>I confirm this request.</label>
-<x-button type="submit" name="action" :value="$pending?'cancel':'request'">Confirm</x-button></form></x-dialog>
-@if(session('privacy_status'))<dialog id="inbox" aria-labelledby="result"><h2 id="result">{{ $pending?'Account deletion requested':'Request cancelled' }}</h2><form method="dialog"><x-button type="submit">Done</x-button></form></dialog>@endif
+<x-dialog-actions><x-button type="submit" name="action" :value="$pending?'cancel':'request'">Confirm</x-button></x-dialog-actions></form></x-dialog>
+@if(session('privacy_status'))<dialog id="inbox" aria-labelledby="result"><div class="dialog-heading success"><x-icon name="check"/><h2 id="result">{{ $pending?'Account deletion requested':'Request cancelled' }}</h2></div><form method="dialog" class="dialog-actions"><x-button type="submit" autofocus>Done</x-button></form></dialog>@endif
 <h2>Download my data</h2>
 <p>Your JSON file includes your account, study profile, preferences, follows, saved searches, bookmarks and application plans. Keep it private.</p>
 <form class="panel stack" method="post" action="/privacy/export">@csrf

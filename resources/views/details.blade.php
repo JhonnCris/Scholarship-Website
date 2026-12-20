@@ -58,7 +58,7 @@
                 <form method="post" action="{{ route('leave',[$item->slug,$purpose,$link['id']]) }}">@csrf
                 <input type="hidden" name="version" value="{{ $link['version'] }}">
                 <input type="hidden" name="host" value="{{ $link['host'] }}">
-                <x-button type="submit" name="confirm" value="1">Continue to {{ $link['host'] }}</x-button>
+                <x-dialog-actions><x-button type="submit" name="confirm" value="1">Continue to {{ $link['host'] }}</x-button></x-dialog-actions>
                 </form></x-dialog>
                 @else
                 <p>{{ ucfirst($purpose) }} link unavailable. {{ $purpose==='application' && $item->availability!=='open'?'Applications are not confirmed open.':'A current link check is required.' }}</p>

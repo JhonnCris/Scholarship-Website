@@ -2,7 +2,7 @@
 <a href="/admin/reviews">Verification queue</a>
 <h1>{{ $item->title }}</h1>
 <p>{{ $item->name }} · {{ $cycle->cycle }} · Revision {{ $item->revision_number }}</p>
-@if(session('decision'))<dialog id="inbox" aria-labelledby="recorded"><h2 id="recorded">Decision recorded</h2><p>{{ ucfirst(session('decision')) }}</p><form method="dialog"><x-button type="submit">Done</x-button></form></dialog>@endif
+@if(session('decision'))<dialog id="inbox" aria-labelledby="result"><div class="dialog-heading success"><x-icon name="check"/><h2 id="result">Decision recorded</h2></div><p>{{ ucfirst(session('decision')) }}</p><form method="dialog" class="dialog-actions"><x-button type="submit" autofocus>Done</x-button></form></dialog>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
 <article class="panel stack"><h2>Source evidence</h2>
 <p>{{ $item->original_url }} · {{ $item->observed_at }}</p><blockquote>{{ $item->passage }}</blockquote>
@@ -53,8 +53,7 @@ $choices=$current && $state->status==='published'?['suspend','quarantine','unpub
 @if(in_array('remove',$choices))<label>Reason<select name="reason"><option value="">Select reason</option>@foreach($reasons as $k=>$name)<option value="{{ $k }}">{{ $name }}</option>@endforeach</select></label>@endif
 <label>Investigation notes<textarea name="notes" required maxlength="3000"></textarea></label>
 <x-button data-dialog="confirm-review">Review decision</x-button>
-<dialog id="confirm-review" aria-labelledby="verify-action"><h2 id="verify-action">Confirm decision</h2>
+<x-dialog id="confirm-review" title="Confirm decision">
 <p>The decision will be recorded. Removal hides the listing and blocks republication.</p>
-<x-button type="submit" name="confirm" value="1">Confirm decision</x-button>
-<x-button secondary data-close-review>Cancel</x-button></dialog>
+<x-dialog-actions><x-button type="submit" name="confirm" value="1">Confirm decision</x-button></x-dialog-actions></x-dialog>
 </form></main></x-site>

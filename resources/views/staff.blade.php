@@ -30,7 +30,7 @@
 <x-field type="email" name="email" label="Verified staff email" required/>
 <x-field name="role" label="Role" :options="['reviewer'=>'Reviewer','administrator'=>'Administrator','super_administrator'=>'Super administrator']" required/>
 <label class="row"><input type="checkbox" name="confirm" value="1" required>I verified this operator and role.</label>
-<x-button type="submit">Send invitation</x-button></form></x-dialog>
+<x-dialog-actions><x-button type="submit">Send invitation</x-button></x-dialog-actions></form></x-dialog>
 @endif
 @if($accounts)
 <h2>Accounts</h2>
@@ -53,7 +53,7 @@
 @elseif($account->account_status==='suspended')<option value="restore">Restore account</option>@endif
 </select></label>
 <label class="row"><input type="checkbox" name="confirm" value="1" required>Confirm this account change</label>
-<x-button type="submit">Confirm</x-button>
+<x-dialog-actions><x-button type="submit">Confirm</x-button></x-dialog-actions>
 </form></x-dialog>
 @endif
 </article>
@@ -68,7 +68,8 @@
 @endforeach
 <x-button data-dialog="logout" secondary>Sign out</x-button>
 <x-dialog id="logout" title="Sign out of administration?">
-<form action="{{ route('logout') }}" method="post">@csrf<x-button type="submit">Sign out</x-button></form>
+<p>To return, sign in again with your password and a new authenticator code.</p>
+<form action="{{ route('logout') }}" method="post">@csrf<x-dialog-actions><x-button type="submit">Sign out</x-button></x-dialog-actions></form>
 </x-dialog>
 @endguest
 </main>

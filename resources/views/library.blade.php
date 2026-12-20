@@ -3,8 +3,7 @@
 <h1>{{ $tracking?'Application tracker':'Saved scholarships' }}</h1>
 @if($tracking)<p>These are your personal records. Apply directly with the provider.</p>@endif
 @if(session('added'))
-<dialog id="inbox" aria-labelledby="added"><h2 id="added">Added to tracker</h2>
-<form method="dialog"><x-button type="submit">Done</x-button></form></dialog>
+<dialog id="inbox" aria-labelledby="result"><div class="dialog-heading success"><x-icon name="check"/><h2 id="result">Added to tracker</h2></div><form method="dialog" class="dialog-actions"><x-button type="submit" autofocus>Done</x-button></form></dialog>
 @endif
 @forelse($items as $item)
 <article class="panel stack">

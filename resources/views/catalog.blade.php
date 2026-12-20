@@ -14,20 +14,42 @@
 @else
 <div class="wrap catalog-grid">
 <div class="filter-panel" id="filter-panel">
-<aside class="panel stack" id="filter-body">
-<div class="row spread"><h2>Filters</h2><a href="/search">Clear all</a></div>
-@foreach(['type'=>'Provider type','levels'=>'Education level','regions'=>'Location','status'=>'Application status','categories'=>'Category'] as $key=>$label)
-<details @if($loop->index<4) open @endif><summary>{{ $label }}</summary>
-@foreach(($key==='status'?['open'=>'Open','upcoming'=>'Upcoming','closed'=>'Closed','unknown'=>'Unknown']:$options[$key]) as $id=>$name)
-<label class="row"><input type="checkbox" name="{{ $key }}[]" value="{{ $id }}" @checked(in_array($id,$filters[$key]??[]))>{{ $key==='regions' && $name==='XI'?'Davao Region':$name }}</label>
-@endforeach</details>
-@endforeach
-@foreach(['provider'=>'Provider','cycle'=>'Academic year','by'=>'Deadline by'] as $key=>$label)
-<x-field :name="$key" :label="$label" :value="$filters[$key]??''" :type="$key==='by'?'date':'text'"/>
-@endforeach
-<div class="row"><x-button type="submit">Apply filters</x-button><a class="btn secondary" href="/search">Reset</a></div>
+<aside class="panel" id="filter-body" aria-label="Scholarship filters">
+    <div class="row spread filter-head">
+        <h2><x-icon name="sliders-horizontal" size="20"/>Filters</h2>
+        <a href="{{ route('search',array_intersect_key($filters,array_flip(['q','sort']))) }}">Clear all</a>
+        <button class="dialog-close" type="button" data-dismiss aria-label="Close filters" tabindex="0"><x-icon name="x" size="20"/></button>
+    </div>
+    <div class="filter-groups">
+        @foreach(['status'=>'Application status','levels'=>'Education level','regions'=>'Location','type'=>'Provider type','categories'=>'Category'] as $key=>$label)
+            <details name="filter-group" @if($loop->first && !empty($filters['status'])) open @endif>
+                <summary>{{ $label }}<span class="selection-count">{{ count($filters[$key]??[])?:'' }}</span><x-icon name="caret-down" size="16"/></summary>
+                @if($key==='regions')
+                    <input id="region-query" type="search" aria-label="Find a region" placeholder="Find a region">
+                    <p role="status" hidden>No matching region.</p>
+                @endif
+                <div class="choices">
+                    @foreach(($key==='status'?['open'=>'Open','upcoming'=>'Upcoming','closed'=>'Closed','unknown'=>'Unknown']:$options[$key]) as $id=>$name)
+                        <label><input type="checkbox" name="{{ $key }}[]" value="{{ $id }}" @checked(in_array($id,$filters[$key]??[]))>{{ $key==='regions' && $name==='XI'?'Davao Region':$name }}</label>
+                    @endforeach
+                </div>
+            </details>
+        @endforeach
+        <details name="filter-group">
+            <summary>More filters<span class="selection-count"></span><x-icon name="caret-down" size="16"/></summary>
+            <div class="stack extra-filters">
+                @foreach(['provider'=>'Provider','cycle'=>'Academic year','by'=>'Deadline by'] as $key=>$label)
+                    <x-field :name="$key" :label="$label" :value="$filters[$key]??''" :type="$key==='by'?'date':'text'"/>
+                @endforeach
+            </div>
+        </details>
+    </div>
+    <div class="filter-actions">
+        <x-button secondary data-dismiss>Cancel</x-button>
+        <x-button type="submit">Apply filters</x-button>
+    </div>
 </aside></div>
-<dialog id="filters" aria-label="Filter scholarships"><button type="button" class="close" aria-label="Close filters"><x-icon name="x"/></button></dialog>
+<dialog id="filters" aria-label="Filter scholarships"></dialog>
 <section class="stack results">
 @if(auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
 <p class="muted">Compare your study profile with published criteria. Only the provider can confirm eligibility.</p>

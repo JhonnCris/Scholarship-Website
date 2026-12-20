@@ -1,6 +1,12 @@
 document.addEventListener('click', event => {
+    const dismiss = event.target.closest('[data-dismiss]');
+    if (dismiss) return dismiss.closest('dialog')?.close();
     const trigger = event.target.closest('[data-dialog]');
-    if (trigger) document.getElementById(trigger.dataset.dialog).showModal();
+    if (trigger) {
+        const dialog = document.getElementById(trigger.dataset.dialog);
+        dialog.showModal();
+        if (dialog.id === 'filters') dialog.querySelector('.dialog-close').focus();
+    }
 });
 document.querySelectorAll('.chip').forEach(chip => {
     chip.addEventListener('click', () => {
@@ -26,7 +32,41 @@ if(filters){
     }
     mobile.addEventListener('change',arrangeFilters);
     arrangeFilters();
-    filters.querySelector('.close').addEventListener('click',()=>filters.close());
+    const controls = [...body.querySelectorAll('input[name]')];
+    function refreshCounts() {
+        for (const group of body.querySelectorAll('details')) {
+            const count = [...group.querySelectorAll('input[name]')].filter(input =>
+                input.type === 'checkbox' ? input.checked : input.value.trim()).length;
+            group.querySelector('.selection-count').textContent = count || '';
+        }
+    }
+    refreshCounts();
+    body.addEventListener('input',refreshCounts);
+    window.addEventListener('pageshow',refreshCounts);
+    const query = document.getElementById('region-query');
+    function findRegion(){
+        const choices = [...query.closest('details').querySelectorAll('label')];
+        for(const choice of choices) {
+            choice.hidden = !choice.textContent.trim().toLowerCase().includes(query.value.trim().toLowerCase());
+        }
+        query.nextElementSibling.hidden = choices.some(choice => !choice.hidden);
+    }
+    query.addEventListener('input', findRegion);
+    query.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            query.closest('details').querySelector('label:not([hidden]) input')?.focus();
+        }
+    });
+    filters.addEventListener('close',()=>{
+        for(const input of controls) {
+            if (input.type === 'checkbox') input.checked=input.defaultChecked;
+            else input.value=input.defaultValue;
+        }
+        query.value='';
+        findRegion();
+        refreshCounts();
+    });
     document.querySelector('[name=sort]').addEventListener('change',event=>event.target.form.requestSubmit());
 }
 
@@ -40,4 +80,42 @@ if (progress) {
     window.addEventListener('pageshow', () => { progress.textContent = ''; });
 }
 
-document.querySelector('[data-close-review]')?.addEventListener('click',event=>event.currentTarget.closest('dialog').close());
+const details = document.querySelector('[data-details]');
+if (details) {
+    const form = details.form;
+    const security = form.querySelector('[data-security]');
+    const next = details.querySelector('[data-next]');
+    const back = security.querySelector('[data-back]');
+    const steps = document.querySelectorAll('.signup-progress li');
+    const email = details.querySelector('[name=email]');
+    function showStep(second, focus = true) {
+        details.hidden = second;
+        security.hidden = security.disabled = !second;
+        steps.forEach((step, i) => {
+            if (i === Number(second)) step.setAttribute('aria-current','step');
+            else step.removeAttribute('aria-current');
+        });
+        security.querySelector('[data-address]').textContent = email.value;
+        const current = second ? security : details;
+        if (focus) current.querySelector('input').focus();
+    }
+    function advance() {
+        for (const field of details.querySelectorAll('input')) {
+            if (!field.reportValidity()) return;
+        }
+        showStep(true);
+    }
+    next.hidden = back.hidden = false;
+    next.addEventListener('click', advance);
+    back.addEventListener('click', () => showStep(false));
+    details.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.target.matches('input') && !event.isComposing) {
+            event.preventDefault();
+            advance();
+        }
+    });
+    form.addEventListener('invalid', event => {
+        if (details.contains(event.target) && details.hidden) showStep(false, false);
+    }, true);
+    showStep(!details.querySelector('[role=alert]') && !!security.querySelector('[role=alert]'), false);
+}

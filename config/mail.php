@@ -37,6 +37,7 @@ return [
     */
 
     'mailers' => [
+        'mailjet' => ['transport' => 'mailjet', 'key' => env('MAILJET_API_KEY'), 'secret' => env('MAILJET_SECRET_KEY')],
 
         'smtp' => [
             'transport' => 'smtp',

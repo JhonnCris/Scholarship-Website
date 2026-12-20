@@ -1,7 +1,7 @@
 <x-site active="Tracker"><main class="wrap recommendations stack">
 <a href="/tracker">Back to application tracker</a>
 <h1>{{ $item?->title??'Scholarship unavailable' }}</h1>
-@if(session('scheduled'))<dialog id="inbox" aria-labelledby="scheduled"><h2 id="scheduled">Reminder scheduled</h2><form method="dialog"><x-button type="submit">Done</x-button></form></dialog>@endif
+@if(session('scheduled'))<dialog id="inbox" aria-labelledby="result"><div class="dialog-heading success"><x-icon name="check"/><h2 id="result">Reminder scheduled</h2></div><form method="dialog" class="dialog-actions"><x-button type="submit" autofocus>Done</x-button></form></dialog>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
 @if($item)
 <section class="panel stack">

@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Identity;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
+use Symfony\Component\Mime\Email;
+
+final class MailjetTransport extends AbstractTransport
+{
+    public static function configured(): bool
+    {
+        return app()->environment('staging')
+            && filled(config('mail.mailers.mailjet.key'))
+            && filled(config('mail.mailers.mailjet.secret'))
+            && filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL)
+            && ! self::placeholder(config('mail.from.address'));
+    }
+
+    public static function available(): bool
+    {
+        return self::configured() || app()->runningUnitTests()
+            || ! in_array(config('mail.default'), ['array', 'log', 'mailjet'], true);
+    }
+
+    private static function placeholder(string $address): bool
+    {
+        return (bool) preg_match('/(?:@example\.(com|net|org)|\.(test|invalid|example|localhost))$/iD', $address);
+    }
+
+    public function __toString(): string
+    {
+        return 'mailjet';
+    }
+
+    protected function doSend(SentMessage $message): void
+    {
+        $mail = $message->getOriginalMessage();
+        if (! self::configured() || ! $mail instanceof Email || count($mail->getTo()) !== 1 || ! is_string($mail->getHtmlBody())) {
+            throw new TransportException('Account mail unavailable.');
+        }
+
+        $recipient = $mail->getTo()[0]->getAddress();
+        if (self::placeholder($recipient)
+            || RateLimiter::increment('account-mail:'.hash('sha256', strtolower($recipient)), 3600) > 5
+            || RateLimiter::increment('account-mail:daily', 86400) > 180) {
+            throw new TransportException('Account mail unavailable.');
+        }
+
+        try {
+            $response = Http::withBasicAuth(config('mail.mailers.mailjet.key'), config('mail.mailers.mailjet.secret'))
+                ->acceptJson()->connectTimeout(3)->timeout(8)->withoutRedirecting()
+                ->post('https://api.mailjet.com/v3.1/send', [
+                    'Messages' => [[
+                        'From' => ['Name' => 'IskoLink', 'Email' => config('mail.from.address')],
+                        'To' => [['Email' => $recipient]],
+                        'Subject' => $mail->getSubject(),
+                        'HTMLPart' => $mail->getHtmlBody(),
+                        'TrackClicks' => 'disabled',
+                        'TrackOpens' => 'disabled',
+                    ]],
+                ]);
+        } catch (ConnectionException) {
+            throw new TransportException('Account mail connection failed.');
+        }
+        if (! $response->ok() || $response->json('Messages.0.Status') !== 'success' || ! $response->json('Messages.0.To.0.MessageID')) {
+            throw new TransportException('Account mail was not accepted.');
+        }
+    }
+}
