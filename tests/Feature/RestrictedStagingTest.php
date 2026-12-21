@@ -55,7 +55,10 @@ final class RestrictedStagingTest extends TestCase
         $this->withHeader('Sec-Fetch-Site', 'same-origin');
         $signup = ['adult' => '1', 'terms' => '1', 'invitation' => strtoupper(implode('-', str_split($code, 4))),
             'password' => $password, 'password_confirmation' => $password];
-        $this->postJson($host.'/register', ['invitation' => '02'.substr($code, 2)] + $signup)->assertUnprocessable();
+        $this->from($host.'/terms')->post($host.'/register', ['invitation' => '02'.substr($code, 2)] + $signup)
+            ->assertRedirect('/register')->assertSessionHasErrors('invitation')->assertSessionMissing('_old_input.invitation');
+        $this->from($host.'/privacy-notice')->post($host.'/login', ['tester' => '00', 'password' => $password])
+            ->assertRedirect('/login')->assertSessionHasErrors('tester')->assertSessionMissing('_old_input.password');
         $this->postJson($host.'/register', ['adult' => '0'] + $signup)->assertUnprocessable();
         $this->postJson($host.'/register', ['terms' => '0'] + $signup)->assertUnprocessable();
         $this->post($host.'/register', $signup)->assertRedirect('/search');

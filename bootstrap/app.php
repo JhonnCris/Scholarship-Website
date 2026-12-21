@@ -5,7 +5,9 @@ use App\Http\Middleware\SessionVersion;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,6 +20,15 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['invitation', 'password', 'current_password', 'password_confirmation', 'factor', 'token', 'academic_program', 'education_level_id', 'region_id', 'receiving_scholarship', 'year_level', 'other_program', 'study_consent']);
+        // Opening the terms in another tab changes the session's previous URL.
+        $exceptions->render(function (ValidationException $error, Request $request) {
+            if ($request->attributes->has('betaGuest') && $request->isMethod('POST')
+                && $request->is('register', 'login') && ! $request->expectsJson()) {
+                return redirect()->route($request->is('register') ? 'register' : 'login')->withErrors($error->errors());
+            }
+
+            return null;
+        });
         $exceptions->report(function (Throwable $exception) {
             if (app()->environment('staging', 'production')) {
                 // Query bindings, signed URLs and transport details do not belong in host logs.
