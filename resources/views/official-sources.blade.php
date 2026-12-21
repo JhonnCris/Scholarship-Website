@@ -66,7 +66,7 @@
             <p>{{ $level }} · {{ $facts }}</p>
             <p>Application route · {{ $destination }}. No destination clearance.</p>
             <p>Initial research notes</p>
-            <p><strong>{{ in_array(config('initial_scholarships.'.$recordId.'.url'),$initialUrls,true)?'Original review note':'On hold' }}</strong> · {{ $hold }}</p>
+            <p><strong>{{ in_array(config('initial_scholarships.'.$recordId.'.url',\App\Discovery\InitialCatalog::supplement()[$recordId]['url']??null),$initialUrls,true)?'Original review note':'On hold' }}</strong> · {{ $hold }}</p>
             @if(str_starts_with($hold,'Fee hold'))<p>The application process mentions a fee. Keep blocked. Check admissions requirements and scholarship exam separately.</p>@endif
             @if($hold==='City extension')<p>The April 30 city update extended the April 30 cutoff to May 7. Check residency, income, character and grade evidence for the specific track.</p>@endif
             @if($hold==='Embassy submission')<p>Physical submission only. Confirm benefits and track documents. Age measured on April 1, 2027.</p>@endif

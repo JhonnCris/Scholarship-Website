@@ -59,7 +59,7 @@ return [
         'benefits' => 'The call lists ten full scholarships with a fee waiver and EUR 1,400 monthly, up to EUR 33,600.',
         'instructions' => 'Complete the eligibility survey, then the formal application on the EGEI platform. Only submissions through 28 February 2027 qualify for scholarship consideration.',
         'terms' => 'Review the funding conditions and any separate self-funded offer. Never request payment through IskoLink.',
-        'confirmed_open' => true,
+        'opens' => '2026-11-15',
         'deadline' => '2027-02-28',
         'type' => 'Educational institution',
         'level' => 'Graduate',

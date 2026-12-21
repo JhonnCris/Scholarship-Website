@@ -86,6 +86,8 @@ final class CatalogController extends Controller
         $skip = ($page - 1) * 10;
         $items = [];
         $query = $this->catalog->search(['status' => ['open', 'upcoming'], 'sort' => 'deadline'])
+            // NAS is exclusively for Grades 7 and 8, outside all available study profiles.
+            ->where('slug', '<>', 'official-r61-20261221')
             ->whereNotNull('deadline')->where('deadline', '>=', now('Asia/Manila')->toDateString())
             ->where(fn ($q) => $q->whereNull('deadline_at')->orWhere('deadline_at', '>', now('UTC')->format('Y-m-d H:i:sP')));
         try {

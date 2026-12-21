@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PopulateBeta extends Command
 {
-    protected $signature = 'isko:initial-catalog {--apply} {--inspect}';
+    protected $signature = 'isko:initial-catalog {--apply} {--inspect} {--supplement}';
 
     protected $description = 'Validate the fixed December 21 beta manifest and optionally apply it once';
 
@@ -44,7 +44,12 @@ final class PopulateBeta extends Command
         }
         $health = [];
         $seen = [];
-        foreach (config('initial_scholarships') as $code => $facts) {
+        $supplement = (bool) $this->option('supplement');
+        $checks = $supplement ? InitialCatalog::supplement() : config('initial_scholarships');
+        if ($supplement && $checks) {
+            $checks['R61-dates'] = ['url' => $checks['R61']['date_evidence']];
+        }
+        foreach ($checks as $code => $facts) {
             $url = $facts['url'];
             if (isset($seen[$url])) {
                 continue;
@@ -61,11 +66,11 @@ final class PopulateBeta extends Command
             }
         }
         $this->line(count($health).' verified links of '.count($seen));
-        if (! $health) {
+        if (! $health || ($supplement && count($health) !== count($checks))) {
             return self::FAILURE;
         }
         if ($this->option('apply')) {
-            $this->line(json_encode($initial->populate($health), JSON_THROW_ON_ERROR));
+            $this->line(json_encode($initial->populate($health, $supplement), JSON_THROW_ON_ERROR));
         }
 
         return self::SUCCESS;

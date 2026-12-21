@@ -13,6 +13,40 @@ final class InitialCatalog
 {
     private const DIGEST = '5e0c12d6d1571a0597c217ddc2d9045dfa5892f592156232fde8d43e515936d2';
 
+    private const SUPPLEMENT = 'a539c15e17da9c42324b8b1faf2675fa0056651b31500ddfcfa3200ba5fe6b76';
+
+    // Separately approved on December 21. Never expand this list from a feed or an admin search.
+    public static function supplement(): array
+    {
+        $records = ['R61' => [
+            'title' => 'NASCENT SAS · Student-Athlete Scholarship 2027–28',
+            'provider' => 'National Academy of Sports',
+            'type' => 'Government agency',
+            'url' => 'https://nas.edu.ph/application/',
+            'date_evidence' => 'https://www2.naga.gov.ph/nas-opens-scholarship-opportunities-to-naga-youth/',
+            'opens' => '2026-10-07', 'deadline' => '2027-03-05', 'deadline_at' => null, 'status' => 'open',
+            'summary' => 'Nationwide sports scholarship for students entering Grade 7 or 8. This is a junior high school opportunity.',
+            'benefits' => 'School fees, meals, housing, a stipend, equipment and training support.',
+            'eligibility' => 'Natural-born Filipino entrants with at least an 80% average, evidence of ability in a focus sport and fitness for training. Maximum age at school start is 14 for Grade 7 or 15 for Grade 8.',
+            'instructions' => 'A parent or guardian should review the NAS instructions and current forms directly with the academy. Never submit documents or personal information to IskoLink.',
+            'level' => null,
+        ]];
+        foreach ([
+            'R66' => ['france-dost-2027', 'Filipino residents can pursue eligible master’s and doctoral programmes in the natural sciences in France.'],
+            'R67' => ['europubhealth-2027', 'The European public health master’s welcomes applicants from the Philippines. The scholarship deadline is earlier than the self-funded deadline.'],
+            'R68' => ['mundus-journalism-2027', 'Applicants from the Philippines with journalism experience may compete for a funded master’s in journalism, media and globalisation.'],
+            'R69' => ['egei-2027', 'International master’s scholarships in economics and European integration are open to eligible graduates from the Philippines.'],
+        ] as $code => [$key, $summary]) {
+            $call = config('official_calls.'.$key);
+            if (! is_array($call)) {
+                return [];
+            }
+            $records[$code] = $call + ['summary' => $summary, 'status' => 'open', 'opens' => null, 'deadline_at' => null];
+        }
+
+        return hash_equals(self::SUPPLEMENT, hash('sha256', json_encode($records, JSON_THROW_ON_ERROR))) ? $records : [];
+    }
+
     public static function category(string $type): ?string
     {
         return match ($type) {
@@ -72,7 +106,7 @@ final class InitialCatalog
     private static function hashes(): array
     {
         $hashes = [];
-        foreach (config('initial_scholarships', []) as $code => $facts) {
+        foreach (config('initial_scholarships', []) + self::supplement() as $code => $facts) {
             $hashes[hash('sha256', self::passage($code, $facts))] = $code;
         }
 
@@ -102,9 +136,18 @@ final class InitialCatalog
         return $q->exists();
     }
 
-    public function populate(array $health): array
+    public function populate(array $health, bool $supplement = false): array
     {
-        $records = config('initial_scholarships');
+        $records = $supplement ? self::supplement() : config('initial_scholarships');
+        if ($supplement) {
+            foreach ($records as $facts) {
+                foreach (array_filter([$facts['url'], $facts['date_evidence'] ?? null]) as $source) {
+                    if (empty($health[$source]) || ! now()->subMinutes(10)->lt($health[$source])) {
+                        throw new \DomainException('Supplement requires fresh source checks.');
+                    }
+                }
+            }
+        }
         if (! self::enabled() || ! self::pinned() || ! config('discovery.official') || config('discovery.directory_only') || ! $records || Operations::paused('publication')) {
             throw new \DomainException('Unavailable in this environment.');
         }
@@ -128,7 +171,7 @@ final class InitialCatalog
                 $key = 'owner-'.Str::slug($f['provider']);
                 $type = array_search($f['type'], $options['type'], true);
                 $unique = Str::slug($f['provider'].'-'.$f['title']);
-                if (! $type || ! preg_match('/^(?:C[1-8]|R(?:0[1-9]|[1-5][0-9]|60))$/D', $code) || isset($seen[$unique])
+                if (! $type || ! preg_match('/^(?:C[1-8]|R(?:0[1-9]|[1-5][0-9]|60|61|6[6-9]))$/D', $code) || isset($seen[$unique])
                     || ! app(ExactDestination::class)->permits($url, (string) parse_url($url, PHP_URL_HOST), $url)
                     || Collection::suspicious(implode("\n", [$f['summary'], $f['title'], $f['instructions'], $f['eligibility'], $f['benefits']]))
                     || ! in_array($f['status'], ['open', 'closed', 'upcoming', 'unknown'], true)
@@ -189,7 +232,7 @@ final class InitialCatalog
                 $areas = match ($code) {
                     'C3' => config('official_calls.sm-college.regions', []),
                     'R12','R13','R14','R15','R16','R17','R54','R55','R56','R53','R52','C1' => ['XI'],
-                    'C5','C6','C7' => array_values($options['regions']),
+                    'C5','C6','C7','R61','R66','R67','R68','R69' => array_values($options['regions']),
                     'R18','R38' => ['MIMAROPA'],
                     'R21' => ['CAR'],
                     'R25' => ['VIII'],
