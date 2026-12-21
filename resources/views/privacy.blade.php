@@ -1,9 +1,21 @@
 <x-site active="Profile"><main class="wrap recommendations stack">
 <a href="/profile">Back to profile</a><h1>Privacy and account</h1>
 <p>Your study profile and saved scholarships are private. Do not store financial information or application documents here.</p>
+@if(session('status'))<p role="status">{{ session('status') }}</p>@endif
+<h2>Personalized matching</h2>
+<p>{{ $matching ? 'On. Your study details are used to compare published requirements.' : 'Off. You can still browse every public listing.' }}</p>
 <a href="/study">Review study information</a>
+@if($hasStudy)
+<form method="post" action="{{ route('study.withdraw') }}" class="stack">@csrf
+<p>Withdrawal removes your study profile now. Your saved scholarships and account stay available.</p>
+<x-button type="submit" secondary>Withdraw and remove study details</x-button>
+</form>
+@endif
+<p>Correct your name in <a href="/profile">My profile</a>. For other corrections, access or objections, @include('privacy-contact'). Do not send passwords or private documents.</p>
+<a href="/privacy-notice">Read the privacy notice</a>
 <h2>Account deletion</h2>
-<p>Request deletion, then confirm permanently with your password. Routine deletion needs no staff approval. A documented retention hold pauses erasure for exceptional review. We remove identifying account details. Restricted audit records retain internal IDs. Earlier backups may still identify you until they expire.</p>
+@if($pending)<p role="status">{{ $reviewed?'Staff reviewed your request.':'Deletion request pending.' }} You can cancel while your account is active.</p>@endif
+<p>Request deletion, then confirm permanently with your password. We aim to complete approved requests within 30 days, subject to lawful exceptions. Staff may review the request but cannot confirm on your behalf. A documented retention hold pauses erasure for exceptional review. We remove identifying account details. Restricted audit records retain internal IDs. Earlier backups may still identify you until they expire.</p>
 @if(!\App\Identity\StudentErasure::enabled())<p class="notice">Permanent erasure is disabled. You can still request or cancel deletion. Your account remains active.</p>
 @elseif(\App\Identity\StudentErasure::held(auth()->id()))<p role="status">A retention hold requires exceptional review. Erasure is paused.</p>
 @elseif($pending)

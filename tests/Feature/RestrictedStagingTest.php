@@ -4,17 +4,25 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\RestrictedStaging;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 final class RestrictedStagingTest extends TestCase
 {
+    public function test_staging_reports_exception_type_without_raw_exception_data(): void
+    {
+        $this->app['env'] = 'staging';
+        Log::shouldReceive('error')->once()->with('Application failure', ['type' => \RuntimeException::class]);
+        report(new \RuntimeException('Synthetic private detail'));
+    }
+
     public function test_beta_denies_missing_credentials_insecure_sessions_and_unsafe_modes(): void
     {
         $this->app['env'] = 'staging';
         $secret = bin2hex(random_bytes(32));
         $gate = new RestrictedStaging;
         $next = fn () => response('Private');
-        config(['app.debug' => false, 'app.erasure_enabled' => false, 'discovery.official' => true,
+        config(['app.url' => 'https://qa.example.test', 'app.debug' => false, 'app.erasure_enabled' => false, 'discovery.official' => true,
             'discovery.collection_enabled' => false, 'session.secure' => true, 'session.encrypt' => true,
             'staging.access_digest' => null, 'mail.default' => 'array']);
         $request = Request::create('https://qa.example.test/login');
@@ -29,6 +37,14 @@ final class RestrictedStagingTest extends TestCase
         $response = $gate->handle($request, $next);
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('noindex', $response->headers->get('X-Robots-Tag'));
+        self::assertSame(503, $gate->handle(Request::create('https://other.example.test/'), $next)->getStatusCode());
+        foreach (['session.http_only' => false, 'session.domain' => '.example.test', 'session.same_site' => 'none',
+            'mail.alerts_enabled' => true, 'mail.default' => 'smtp', 'discovery.automatic_publication' => true] as $setting => $value) {
+            $old = config($setting);
+            config([$setting => $value]);
+            self::assertSame(503, $gate->handle($request, $next)->getStatusCode(), $setting);
+            config([$setting => $old]);
+        }
         config(['discovery.collection_enabled' => true]);
         self::assertSame(503, $gate->handle($request, $next)->getStatusCode());
     }

@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AccountController;
 use App\Identity\MailjetTransport;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
@@ -15,11 +17,42 @@ final class AccountMailTest extends TestCase
     {
         parent::setUp();
         Http::preventStrayRequests();
-        config(['staging.mail_recipients' => ['student@demo.example.edu'], 'staging.sender_domain' => 'demo.example.edu',
+        config(['staging.allow_account_mail' => true, 'staging.mail_recipients' => ['student@demo.example.edu'], 'staging.sender_domain' => 'demo.example.edu',
             'mail.mailers.mailjet.key' => 'test-only', 'mail.mailers.mailjet.secret' => 'mock-secret', 'mail.from.address' => 'sender@demo.example.edu',
             'cache.default' => 'array', 'mail.default' => 'array']);
         self::assertFalse(MailjetTransport::configured());
         $this->app['env'] = 'staging';
+    }
+
+    public function test_staging_requires_explicit_opt_in_and_isolated_default_even_with_complete_credentials(): void
+    {
+        Http::fake();
+        self::assertTrue(MailjetTransport::configured());
+        config(['staging.allow_account_mail' => false]);
+        self::assertFalse(MailjetTransport::available());
+        config(['staging.allow_account_mail' => true, 'mail.default' => 'smtp']);
+        self::assertFalse(MailjetTransport::available());
+        Http::assertNothingSent();
+    }
+
+    public function test_beta_refuses_unapproved_registration_before_storage(): void
+    {
+        Http::fake();
+        self::assertTrue(MailjetTransport::permitsRecipient('Student@demo.example.edu'));
+        $email = 'unapproved@demo.example.edu';
+        $password = bin2hex(random_bytes(20));
+        $request = \Illuminate\Http\Request::create('/register', 'POST', [
+            'email' => $email, 'password' => $password, 'password_confirmation' => $password,
+            'first_name' => 'Test', 'last_name' => 'Student', 'adult' => '1', 'terms' => 'on',
+        ]);
+        try {
+            app(AccountController::class)->register($request);
+            self::fail('Unapproved registration was accepted');
+        } catch (ValidationException $e) {
+            self::assertSame('Please use the address approved for this private test.', $e->errors()['email'][0]);
+        }
+        self::assertFalse(User::where('email', $email)->exists());
+        Http::assertNothingSent();
     }
 
     public function test_account_messages_use_https_and_preserve_the_signed_link_and_reset_token(): void

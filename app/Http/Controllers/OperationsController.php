@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Catalog\Catalog;
 use App\Catalog\SavedSearches;
 use App\Identity\StudentErasure;
+use App\Identity\StudyConsent;
 use App\Operations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ final class OperationsController extends Controller
         $student = $request->user();
         $id = $student->id;
         $data = ['account' => $student->only('name', 'email'), 'searches' => $searches->configurations($id)->values()];
-        foreach (['student_profiles', 'notification_preferences', 'saved_scholarships', 'saved_provider_pages', 'provider_page_follows', 'private_applications', 'private_requirements', 'tracked_applications', 'application_status_history', 'personal_items', 'provider_follows', 'application_reminders', 'requirement_checks', 'notifications', 'daily_deliveries', 'account_deletion_requests'] as $table) {
+        foreach (['privacy_decisions', 'student_profiles', 'notification_preferences', 'saved_scholarships', 'saved_provider_pages', 'provider_page_follows', 'private_applications', 'private_requirements', 'tracked_applications', 'application_status_history', 'personal_items', 'provider_follows', 'application_reminders', 'requirement_checks', 'notifications', 'daily_deliveries', 'account_deletion_requests'] as $table) {
             $data[$table] = DB::table($table)->where('user_id', $id)->get();
         }
 
@@ -64,7 +65,11 @@ final class OperationsController extends Controller
     {
         $pending = DB::table('account_deletion_requests as d')->where('user_id', $request->user()->id)->whereNotExists(fn ($q) => $q->from('deletion_outcomes')->whereColumn('request_id', 'd.id'))->value('d.id');
 
-        return response()->view('privacy', compact('pending'))->header('Cache-Control', 'private, no-store');
+        $matching = StudyConsent::profile($request->user()->id) !== null;
+        $hasStudy = DB::table('student_profiles')->where('user_id', $request->user()->id)->exists();
+        $reviewed = $pending && DB::table('audit_logs')->where(['entity_type' => 'account_deletion_requests', 'entity_id' => $pending, 'action' => 'reviewed'])->exists();
+
+        return response()->view('privacy', compact('pending', 'matching', 'hasStudy', 'reviewed'))->header('Cache-Control', 'private, no-store');
     }
 
     public function dashboard(Request $request, Catalog $catalog)
@@ -92,6 +97,8 @@ final class OperationsController extends Controller
                     'Failed scans' => DB::table('source_collection_runs')->where('outcome', 'failed')->count(),
                 ])),
                 'Pending dispatches' => DB::table('event_dispatch')->whereNull('completed_at')->count(),
+                'Failed mail deliveries' => DB::table('mail_deliveries')->where('outcome', 'failed')->count(),
+                'Overdue mail attempts' => DB::table('mail_deliveries')->whereNull('finished_at')->where('next_attempt', '<', now()->subMinutes(10))->count(),
                 'Open blocking findings' => DB::table('scholarship_risk_findings')->where('severity', 'blocking')->whereNull('resolved_at')->count(),
                 'Queue backlog' => DB::table('jobs')->count(), 'Failed jobs' => DB::table('failed_jobs')->count()];
         }

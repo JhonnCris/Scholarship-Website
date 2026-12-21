@@ -1,6 +1,8 @@
 <main class="wrap stack recommendations">
 <a href="/search">All scholarships</a><h2>Recommended scholarships</h2><p>We compare published requirements with your profile. Only the provider can confirm eligibility.</p>
-@if($failed??false)<p role="alert">Recommendations are temporarily unavailable. <a href="/search?matches=1">Try again</a></p>@else
+@if($matchingOff??false)
+<p class="notice">Personalized matching is off. <a href="/study">Choose whether to use a study profile</a> or <a href="/search">explore all scholarships</a>.</p>
+@elseif($failed??false)<p role="alert">Recommendations are temporarily unavailable. <a href="/search?matches=1">Try again</a></p>@else
 @if($incomplete)<p class="notice">Add your education level and region for more accurate matches.</p>@endif
 <p>Based on your <a href="/study">study profile</a>.</p>
 @forelse(array_slice($items,0,10) as $item)

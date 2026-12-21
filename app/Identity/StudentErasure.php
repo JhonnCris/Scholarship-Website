@@ -46,6 +46,7 @@ final class StudentErasure
             abort_unless($roles === ['student'] && ! DB::table('staff_factors')->where('user_id', $id)->exists()
                 && ! DB::table('staff_invitations')->where('email', $target->email)->exists(), 409);
 
+            StudyConsent::record($id, 'study_withdrawn');
             $searches = DB::table('saved_searches')->where('user_id', $id)->select('id');
             foreach (SavedSearches::SETS as $set) {
                 DB::table('saved_filter_'.$set)->whereIn('search_id', $searches)->delete();

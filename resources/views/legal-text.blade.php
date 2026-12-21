@@ -1,8 +1,9 @@
-<p class="eyebrow">Draft for testing</p>
+<p class="eyebrow">Restricted review · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
             @if($terms)
                 @unless($embedded??false)<h1>Terms and Conditions</h1>@endunless
                 <p>IskoLink helps students find scholarship information. @if(config('discovery.directory_only') || config('discovery.official'))The links lead to real provider websites. Check application dates and eligibility directly with each provider. This QA site does not take applications.@else Local examples are fictional and cannot accept applications.@endif</p>
                 <h2>Using the test site</h2>
+<p>Only adults aged 18 or older may register. If you are under 18, browse without an account and do not enter personal details. Restricted testing requires an invitation.</p>
                 <p>Use fictional student details, a test inbox you control and a unique test password. Only use accounts assigned to you or created by you. Do not submit identity documents, financial information or real student records.</p>
                 <h2>Scholarship decisions</h2>
                 <p>Saving a listing does not submit an application. Eligibility guidance is an estimate. Providers make award decisions and set their own requirements and deadlines.</p>
@@ -17,7 +18,14 @@
                 <h2>How the information is used</h2>
                 <p>You can review your study details and revisit saved pages. External sites have their own privacy policies. Staff can access account information for administration. When email delivery is enabled, Mailjet processes your email address and the verification or password reset message to deliver it.</p>
                 <h2>Your choices</h2>
-                <p>You can skip optional profile questions. Signed-in students can manage their profile, export account data and request or cancel deletion. Permanent erasure is disabled during testing. Retention and backup procedures await approval.</p>
+                <p>You can skip optional profile questions. Signed-in students can manage their profile, export account data and request or cancel deletion. Permanent erasure is disabled during testing. Withdraw matching in Privacy and account to remove your study profile. This does not close your account. You can correct information, request access, object, request restriction or portability, and complain to the National Privacy Commission.</p>
+<h2>Optional study information</h2>
+<p>With your separate permission we compare your education level, program, year, region and existing award status with scholarship rules. No award decision is automated. We record your choice, time and notice version. You may browse without agreeing. Do not create an account if under 18.</p>
+<h2>Storage and retention</h2>
+<p>Restricted hosting uses Render in Frankfurt and MonsterASP in Europe. The older Singapore QA service is separate. Browsers send network and device details to the host. Support messages go to Gmail. We do not sell student information or use advertising trackers.</p>
+<p>We aim to process approved deletion requests within 30 days. We review inactive accounts after 12 months and notify you before any closure. Our security log target is 90 days. Legal or security holds may extend retention. Internal references may remain linkable. Our backup target is seven daily and four weekly encrypted copies. Copies expire separately. Automated expiry is not yet verified.</p>
                 @unless($embedded??false)<a href="{{ route('terms') }}">Read the Terms and Conditions</a>@endunless
             @endif
-@include('support-contact')
+<h2>Questions and requests</h2>
+<p>@if(config('discovery.operator')){{ config('discovery.operator') }} operates IskoLink as an individual and is the designated privacy contact.@endif For assistance, corrections, unsafe links or an appeal, @include('privacy-contact'). Do not include private documents or passwords.</p>
+@if(config('discovery.safety_contact') !== config('discovery.privacy_email')) @include('support-contact') @endif

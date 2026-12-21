@@ -1,6 +1,13 @@
 <?php
 
+$private = [];
+if (in_array(env('APP_ENV'), ['local', 'testing'], true) && is_file(base_path('.env.policy.json'))) {
+    $private = json_decode(file_get_contents(base_path('.env.policy.json')), true, flags: JSON_THROW_ON_ERROR);
+}
+
 return [
+    'operator' => env('PRIVACY_OPERATOR', $private['operator'] ?? null),
+    'privacy_email' => env('PRIVACY_EMAIL', $private['email'] ?? null),
     'directory_only' => env('OFFICIAL_DIRECTORY_ONLY', false),
     'official' => ! in_array(env('APP_ENV'), ['local', 'testing'], true) || env('OFFICIAL_CATALOG', false),
     'safety_contact' => env('PUBLIC_SAFETY_EMAIL'),

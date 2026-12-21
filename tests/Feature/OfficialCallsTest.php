@@ -6,6 +6,7 @@ use App\Catalog\Catalog;
 use App\Discovery\OfficialCalls;
 use App\Discovery\PublicTransport;
 use App\Discovery\StoredAnnouncement;
+use App\Identity\StudyConsent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,8 @@ final class OfficialCallsTest extends TestCase
         $this->get('/search?status[]=open')->assertSee($call['title']);
         $student = User::factory()->create();
         DB::table('role_user')->insert(['user_id' => $student->id, 'role_id' => DB::table('roles')->where('name', 'student')->value('id')]);
+        StudyConsent::record($student->id, 'adult_terms');
+        StudyConsent::record($student->id, 'study_granted');
         DB::table('student_profiles')->insert(['user_id' => $student->id, 'year_level' => 3, 'education_level_id' => DB::table('education_levels')->where('name', 'Undergraduate')->value('id')]);
         $this->actingAs($student)->get('/search?matches=1')->assertOk()->assertDontSee($call['title']);
         DB::table('student_profiles')->where('user_id', $student->id)->update(['year_level' => null, 'education_level_id' => DB::table('education_levels')->where('name', 'Senior high school')->value('id')]);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Identity\MailjetTransport;
+use App\Identity\StudyConsent;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -28,6 +29,13 @@ class AccountController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
+        if ($request->input('adult') !== '1') {
+            if ($request->expectsJson()) {
+                throw ValidationException::withMessages(['adult' => 'Registration requires adult confirmation.']);
+            }
+
+            return redirect()->route('register')->withErrors(['adult' => 'Registration requires adult confirmation.']);
+        }
         $email = $this->email($request);
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
@@ -46,9 +54,13 @@ class AccountController extends Controller
         if (! MailjetTransport::available()) {
             throw ValidationException::withMessages(['email' => 'Registration is paused until email delivery is available.']);
         }
+        if (app()->environment('staging') && ! MailjetTransport::permitsRecipient($email)) {
+            throw ValidationException::withMessages(['email' => 'Please use the address approved for this private test.']);
+        }
         try {
             $user = DB::transaction(function () use ($data, $email) {
                 $user = User::query()->create(['name' => $data['name'], 'email' => $email, 'password' => $data['password']]);
+                StudyConsent::record($user->id, 'adult_terms');
                 $role = DB::table('roles')->where('name', 'student')->sole();
                 DB::table('role_user')->insert(['user_id' => $user->id, 'role_id' => $role->id, 'created_at' => now(), 'updated_at' => now()]);
                 DB::table('notification_preferences')->insert(['user_id' => $user->id, 'created_at' => now(), 'updated_at' => now()]);
@@ -118,6 +130,9 @@ class AccountController extends Controller
         $email = $this->email($request);
         if (! MailjetTransport::available()) {
             return back()->withErrors(['email' => 'Email delivery is not configured in this environment.']);
+        }
+        if (app()->environment('staging') && ! MailjetTransport::permitsRecipient($email)) {
+            return back()->with('inbox', true);
         }
         $user = User::query()->where('email', $email)->first();
         if (! MailjetTransport::configured() || ($user?->hasRole('student') && ! $user->hasRole('administrator', 'super_administrator', 'reviewer'))) {

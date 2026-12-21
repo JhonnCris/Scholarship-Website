@@ -37,6 +37,12 @@
 @foreach($accounts as $account)
 <article>
 <h3>{{ $account->email }}</h3><p>{{ ucfirst($account->account_status) }}</p>
+@if($account->pending_id)
+<p>Deletion requested. Check any documented hold with the privacy officer. The student retains final control.</p>
+@if($account->reviewed)<p>Review recorded</p>@else
+<form method="post" action="{{ route('staff.review-deletion',$account->pending_id) }}">@csrf<x-button secondary type="submit">Record review</x-button></form>
+@endif
+@endif
 @if($account->pending_id && \App\Identity\StudentErasure::held($account->id))
 <p>Exceptional retention hold · Review the documented basis with the privacy officer. The student must confirm erasure after release.</p>
 @endif

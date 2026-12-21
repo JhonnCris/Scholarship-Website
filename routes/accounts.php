@@ -71,7 +71,8 @@ Route::middleware('auth')->group(function () {
             });
             Route::get('/profile', [StudyController::class, 'edit'])->name('profile');
             Route::get('/study', [StudyController::class, 'edit'])->name('study');
-            Route::post('/study', [StudyController::class, 'save']);
+            Route::post('/study', [StudyController::class, 'save'])->middleware('throttle:30,1,study');
+            Route::post('/privacy/withdraw', [StudyController::class, 'withdraw'])->middleware('throttle:10,1,withdraw')->name('study.withdraw');
         });
     });
 });
@@ -80,6 +81,7 @@ Route::view('/admin/login', 'staff')->middleware('guest')->name('staff.login');
 Route::post('/admin/login', [StaffController::class, 'login'])->middleware(['guest', 'throttle:5,1,account8']);
 Route::get('/admin', [StaffController::class, 'home'])->middleware(['auth', PrivilegedSession::class])->name('staff');
 
+Route::post('/admin/deletion/{id}/review', [StaffController::class, 'reviewDeletion'])->whereNumber('id')->middleware(['auth', PrivilegedSession::class, 'throttle:15,1,privacyReview'])->name('staff.review-deletion');
 Route::post('/admin/accounts', [StaffController::class, 'restrict'])
     ->middleware(['auth', PrivilegedSession::class, 'throttle:10,1,account9'])->name('staff.restrict');
 

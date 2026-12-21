@@ -3,6 +3,7 @@
 use App\AlertMail;
 use App\Catalog\Announcements;
 use App\Discovery\Collection;
+use App\Identity\PrivacyRecovery;
 use App\Identity\StaffSecurity;
 use App\Models\User;
 use App\WorkerHeartbeat;
@@ -82,3 +83,29 @@ Artisan::command('isko:scan-stored', function (Collection $collector) {
     }
 });
 Schedule::command('isko:scan-stored')->everyMinute()->withoutOverlapping(10);
+
+Artisan::command('privacy:review', function () {
+    $counts = PrivacyRecovery::review();
+    cache()->put('privacy:last-review', ['at' => now()->toIso8601String(), 'counts' => $counts], now()->addDays(2));
+    $this->line(json_encode($counts, JSON_THROW_ON_ERROR));
+});
+Schedule::command('privacy:review')->dailyAt('01:00')->withoutOverlapping(30);
+
+Artisan::command('privacy:reconcile {mode} {--digest=}', function () {
+    if ($this->argument('mode') === 'seal') {
+        if (stream_isatty(STDOUT)) {
+            return 1;
+        }
+        $this->line(PrivacyRecovery::seal());
+
+        return 0;
+    }
+    if ($this->argument('mode') !== 'apply' || ! app()->environment('testing') || ! preg_match('/^iskolink_restore_[a-f0-9]{12,32}$/D', DB::connection()->getDatabaseName()) || config('database.connections.pgsql.host') !== '127.0.0.1' || config('database.connections.pgsql.url')) {
+        return 1;
+    }
+    $sealed = trim(stream_get_contents(STDIN));
+    PrivacyRecovery::apply($sealed, (string) $this->option('digest'));
+    $this->info('Restrictions applied. Keep the clone isolated pending review.');
+
+    return 0;
+});

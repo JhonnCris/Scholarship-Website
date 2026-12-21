@@ -42,6 +42,7 @@ for (const width of [390,1440]) {
             await page.goto('/register');
             for (const [field,value] of Object.entries({first_name:'Test',last_name:'Student',email}))
                 await page.locator('[name='+field+']').fill(value);
+            await page.locator('[name=adult]').check();
             await page.getByRole('button',{name:'Continue'}).click();
             for (const [field,value] of Object.entries({password,password_confirmation:password}))
                 await page.locator('[name='+field+']').fill(value);
@@ -74,6 +75,8 @@ for (const width of [390,1440]) {
             await expect(page.locator('[name=other_program]')).toBeHidden();
             await page.locator('[name=year_level]').selectOption('3');
             await expect(page.locator('[name=region_id]')).toContainText('Davao Region (XI)');
+            await expect(page.locator('[name=study_consent]')).not.toBeChecked();
+            await page.locator('[name=study_consent]').check();
             await page.getByText('Save and continue').click();
             await expect(page.getByText('Third year')).toBeVisible();
             await expect(page.getByText('Information Technology (BSIT)')).toBeVisible();
@@ -208,6 +211,19 @@ for (const width of [390,1440]) {
             await login(page,next);
             await page.goto('/study');
             await expect(page.locator('[name=academic_program]')).toHaveValue('Information Technology');
+            const stale = await page.context().newPage();
+            await stale.goto('/study');
+            await stale.locator('[name=study_consent]').check();
+            await page.goto('/privacy');
+            await audit(page,'privacy-consent-'+width);
+            await page.screenshot({path:'../qa/evidence/privacy-consent-'+width+'.png',fullPage:true});
+            await page.getByRole('button',{name:'Withdraw and remove study details'}).click();
+            await expect(page.getByRole('status').filter({hasText:'Study details removed'})).toBeVisible();
+            await stale.getByText('Save and continue').click();
+            await expect(stale.locator('body')).toContainText('409');
+            await stale.close();
+            await page.goto('/search?matches=1');
+            await expect(page.getByText(/Personalized matching is off/)).toBeVisible();
             if(process.env.STUDENT_ERASURE_ENABLED==='true'){
                 await page.goto('/privacy');
                 await page.getByText('Request account deletion',{exact:true}).click();

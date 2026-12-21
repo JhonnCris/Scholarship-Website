@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Identity\AccountRestrictions;
 use App\Identity\StaffSecurity;
+use App\Operations;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,24 @@ final class StaffController extends Controller
         return redirect()->route('staff')->with('status', 'Account action recorded.');
     }
 
+    public function reviewDeletion(Request $request, int $id)
+    {
+        abort_unless($request->user()->hasPermission('manage-students'), 403);
+        DB::transaction(function () use ($request, $id) {
+            $target = DB::table('account_deletion_requests')->where('id', $id)->value('user_id');
+            abort_unless($target && $target !== $request->user()->id, 404);
+            DB::table('users')->where('id', $target)->lockForUpdate()->sole();
+            $roles = DB::table('role_user')->join('roles', 'roles.id', '=', 'role_id')->where('user_id', $target)->pluck('name')->all();
+            abort_unless($roles === ['student'], 403);
+            abort_if(DB::table('deletion_outcomes')->where('request_id', $id)->exists(), 409);
+            if (! DB::table('audit_logs')->where(['action' => 'reviewed', 'entity_type' => 'account_deletion_requests', 'entity_id' => $id])->exists()) {
+                Operations::log('reviewed', 'account_deletion_requests', $id);
+            }
+        }, 3);
+
+        return back()->with('status', 'Review recorded. Only the student can confirm deletion.');
+    }
+
     public function home(Request $request): View
     {
         $user = $request->user();
@@ -50,6 +69,10 @@ final class StaffController extends Controller
                     ->select('user_id')->whereIn('roles.name', StaffSecurity::ROLES));
             }
             $accounts = $query->simplePaginate(20);
+            $seen = DB::table('audit_logs')->where(['action' => 'reviewed', 'entity_type' => 'account_deletion_requests'])->whereIn('entity_id', array_column($accounts->items(), 'pending_id'))->pluck('entity_id');
+            foreach ($accounts->items() as $account) {
+                $account->reviewed = $seen->contains($account->pending_id);
+            }
         }
 
         return view('staff', ['accounts' => $accounts, 'events' => DB::table('staff_events')->where('target_id', $user->id)

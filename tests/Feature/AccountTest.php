@@ -18,7 +18,7 @@ final class AccountTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private const FORM = ['first_name' => 'Test', 'last_name' => 'Student', 'email' => 'Student@example.test', 'terms' => 1,
+    private const FORM = ['first_name' => 'Test', 'last_name' => 'Student', 'email' => 'Student@example.test', 'adult' => '1', 'terms' => 1,
         'password' => 'long local test phrase', 'password_confirmation' => 'long local test phrase'];
 
     protected function setUp(): void
@@ -63,8 +63,10 @@ final class AccountTest extends TestCase
             DB::table('eligibility_rules')->insert(compact('node', 'parent', 'operation', 'field', 'operand') + ['revision_id' => $revision, 'original' => 'Synthetic criteria']);
         }
         $path = '/scholarships/profile-criteria';
-        $this->actingAs($user)->get('/search?matches=1')->assertSee($path, false)->assertSee('Insufficient information');
-        $this->post('/study', ['region_id' => $region, 'education_level_id' => $level])->assertSessionHasNoErrors();
+        $this->actingAs($user)->get('/search?matches=1')->assertDontSee($path, false)->assertSee('Personalized matching is off');
+        $this->post('/study', ['study_consent' => 1, 'adult' => '1', 'terms' => 1, 'revision' => 0])->assertSessionHasNoErrors();
+        $this->get('/search?matches=1')->assertSee($path, false)->assertSee('Insufficient information');
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'region_id' => $region, 'education_level_id' => $level])->assertSessionHasNoErrors();
         $this->get('/search?matches=1')->assertSee('Recorded criteria met')->assertSee($path, false);
         $rule = DB::table('eligibility_rules')->where('revision_id', $revision);
         foreach ([2 => $level, 3 => $region] as $n => $value) {
@@ -93,24 +95,25 @@ final class AccountTest extends TestCase
         foreach ([[1, null, 'and', null, null], [2, 1, 'eq', 'academic_program', 'BS-IT'], [3, 1, 'gte', 'year_level', '3']] as [$node,$parent,$operation,$field,$operand]) {
             DB::table('eligibility_rules')->insert(compact('node', 'parent', 'operation', 'field', 'operand') + ['revision_id' => $valid['revision'], 'original' => 'Test program and year']);
         }
-        $this->actingAs($user)->post('/study', ['academic_program' => '__other__'])->assertSessionHasErrors('other_program');
-        $this->post('/study', ['academic_program' => '__other__', 'other_program' => 'Marine engineering'])->assertRedirect('/profile');
+        $this->actingAs($user)->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'academic_program' => '__other__'])->assertSessionHasErrors('other_program');
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'academic_program' => '__other__', 'other_program' => 'Marine engineering'])->assertRedirect('/profile');
         $this->get('/study')->assertSee('Marine engineering')->assertSee('Davao Region (XI)');
-        $this->post('/study', ['academic_program' => 'Information Technology', 'year_level' => '3', 'education_level_id' => $levels['Undergraduate']])->assertRedirect('/profile');
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'academic_program' => 'Information Technology', 'year_level' => '3', 'education_level_id' => $levels['Undergraduate']])->assertRedirect('/profile');
         $this->get('/profile')->assertSee('Third year')->assertSee('Information Technology (BSIT)')->assertSee('Explore');
         $this->get('/search?matches=1')->assertSee('/scholarships/third-year', false)->assertDontSee('/scholarships/senior-only', false);
         $this->get('/scholarships/senior-only')->assertSee('Condition not satisfied')->assertSee('Senior high school');
         $this->get('/scholarships/third-year')->assertSee('Potential match');
-        $this->post('/study', ['year_level' => '2']);
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'year_level' => '2']);
         $this->get('/search?matches=1')->assertDontSee('/scholarships/third-year', false);
         $this->get('/scholarships/third-year')->assertSee('Condition not satisfied');
-        $this->post('/study', ['year_level' => '3', 'education_level_id' => null]);
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'year_level' => '3', 'education_level_id' => null]);
         $this->get('/search?matches=1')->assertDontSee('/scholarships/senior-only', false);
     }
 
     public function test_recommendation_empty_and_failure_views(): void
     {
-        $this->actingAs($this->student())->get('/search?matches=1&page=10000')->assertOk()->assertSee('No potential matches');
+        $this->actingAs($this->student())->post('/study', ['revision' => 0, 'terms' => 1, 'adult' => '1', 'study_consent' => 1])->assertSessionHasNoErrors();
+        $this->get('/search?matches=1&page=10000')->assertOk()->assertSee('No potential matches');
         $this->view('recommendations', ['failed' => true])->assertSee('temporarily unavailable')->assertSee('Try again')->assertDontSee('No potential matches');
     }
 
@@ -166,7 +169,7 @@ final class AccountTest extends TestCase
 
     public function test_consent_expired_verification_and_resend_limit(): void
     {
-        $this->post('/register', ['terms' => 0] + self::FORM)->assertSessionHasErrors('terms');
+        $this->post('/register', ['adult' => '1', 'terms' => 0] + self::FORM)->assertSessionHasErrors('terms');
         $this->assertDatabaseMissing('users', ['email' => 'student@example.test']);
         $this->post('/register', self::FORM)->assertRedirect('/email/verify');
         $user = auth()->user();
@@ -198,7 +201,8 @@ final class AccountTest extends TestCase
     public function test_invalid_and_duplicate_registration(): void
     {
         $this->student();
-        $this->post('/register', [])->assertSessionHasErrors('email');
+        $this->post('/register', [])->assertSessionHasErrors('adult');
+        $this->post('/register', ['adult' => '1'])->assertSessionHasErrors('email');
         $this->post('/register', self::FORM)->assertSessionHasErrors('email');
         $this->assertGuest();
     }
@@ -253,7 +257,7 @@ final class AccountTest extends TestCase
         $this->actingAs($user)->get('/study')->assertOk();
         $this->get('/profile')->assertOk();
         $this->assertDatabaseMissing('student_profiles', ['user_id' => $user->id]);
-        $this->post('/study', ['academic_program' => 'IT', 'user_id' => $other->id])->assertRedirect('/profile');
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'academic_program' => 'IT', 'user_id' => $other->id])->assertRedirect('/profile');
         $this->assertDatabaseHas('student_profiles', ['user_id' => $user->id, 'academic_program' => 'IT']);
         $this->assertDatabaseMissing('student_profiles', ['user_id' => $other->id]);
     }

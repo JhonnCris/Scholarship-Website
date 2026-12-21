@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Catalog\Catalog;
 use App\Catalog\Eligibility;
 use App\Catalog\Outbound;
+use App\Identity\StudyConsent;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,9 @@ final class CatalogController extends Controller
     {
         abort_unless($request->user()->hasPermission('manage-own-profile'), 403);
         $profile = $this->profile($request);
+        if (! $profile) {
+            return response()->view('catalog', ['matches' => true, 'matchingOff' => true])->header('Cache-Control', 'private, no-store');
+        }
         $page = (int) ($this->catalog->validate($request->only('page'))['page'] ?? 1);
         $skip = ($page - 1) * 10;
         $items = [];
@@ -88,8 +92,7 @@ final class CatalogController extends Controller
 
     private function profile(Request $request): array
     {
-        return (array) DB::table('student_profiles')->where('user_id', $request->user()->id)
-            ->first(['education_level_id', 'region_id', 'academic_program', 'year_level', 'receiving_scholarship']);
+        return (array) StudyConsent::profile($request->user()->id);
     }
 
     public function details(Request $request, string $slug, Eligibility $eligibility)

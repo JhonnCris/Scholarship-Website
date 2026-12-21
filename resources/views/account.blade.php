@@ -46,6 +46,9 @@ $mailReady = \App\Identity\MailjetTransport::available();
 @if($page==='register')
 <fieldset class="signup-step" data-details>
     <legend>Personal details</legend>
+<p class="muted">Under 18? <a href="/search">Browse scholarships without an account</a>. Please leave these fields blank.</p>
+<label class="row"><input type="checkbox" name="adult" value="1" required>I confirm I am at least 18 years old.</label>
+@error('adult')<x-state type="error">Accounts are for people aged 18 or older.</x-state>@enderror
     <div class="name-fields">
         <x-field label="First name" name="first_name" :value="old('first_name')" autocomplete="given-name" maxlength="100" required/>
         <x-field label="Middle name (optional)" name="middle_name" :value="old('middle_name')" autocomplete="additional-name" maxlength="100"/>

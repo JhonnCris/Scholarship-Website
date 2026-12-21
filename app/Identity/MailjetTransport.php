@@ -4,6 +4,7 @@ namespace App\Identity;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
@@ -15,6 +16,8 @@ final class MailjetTransport extends AbstractTransport
     public static function configured(): bool
     {
         return app()->environment('staging')
+            && config('staging.allow_account_mail') === true
+            && config('mail.default') === 'array'
             && config('staging.mail_recipients') !== []
             && filled(config('staging.sender_domain'))
             && str_ends_with(strtolower((string) config('mail.from.address')), '@'.config('staging.sender_domain'))
@@ -27,8 +30,18 @@ final class MailjetTransport extends AbstractTransport
 
     public static function available(): bool
     {
-        return self::configured() || app()->runningUnitTests()
+        if (app()->environment('staging')) {
+            return self::configured();
+        }
+
+        return app()->runningUnitTests()
             || ! in_array(config('mail.default'), ['array', 'log', 'mailjet'], true);
+    }
+
+    public static function permitsRecipient(string $address): bool
+    {
+        return self::configured() && ! self::placeholder($address)
+            && in_array(strtolower($address), config('staging.mail_recipients'), true);
     }
 
     private static function placeholder(string $address): bool
@@ -49,7 +62,7 @@ final class MailjetTransport extends AbstractTransport
         }
 
         $recipient = $mail->getTo()[0]->getAddress();
-        if (! in_array(strtolower($recipient), config('staging.mail_recipients'), true) || self::placeholder($recipient)
+        if (! self::permitsRecipient($recipient)
             || RateLimiter::increment('account-mail:'.hash('sha256', strtolower($recipient)), 3600) > 5
             || RateLimiter::increment('account-mail:daily', 86400) > 180) {
             throw new TransportException('Account mail unavailable.');
@@ -74,9 +87,11 @@ final class MailjetTransport extends AbstractTransport
                     ]],
                 ]);
         } catch (ConnectionException) {
+            Log::warning('Account mail connection failed');
             throw new TransportException('Account mail connection failed.');
         }
         if (! $response->ok() || $response->json('Messages.0.Status') !== 'success' || ! $response->json('Messages.0.To.0.MessageID')) {
+            Log::warning('Account mail was not accepted', ['status' => $response->status()]);
             throw new TransportException('Account mail was not accepted.');
         }
     }

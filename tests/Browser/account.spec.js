@@ -17,7 +17,8 @@ for (const width of [390,1440]) {
                 await page.getByLabel('First name').fill('Test');
                 await page.getByLabel('Last name').fill('Reader');
                 await page.getByLabel('Email address').fill('reader@example.test');
-                await page.getByRole('button',{name:'Continue'}).click();
+                await page.locator('[name=adult]').check();
+            await page.getByRole('button',{name:'Continue'}).click();
                 await page.screenshot({path:'../qa/evidence/security-'+width+'.png',fullPage:true});
                 for(const name of ['Terms and Conditions','Privacy Notice']){
                     const password = 'temporary example only';
@@ -45,7 +46,8 @@ for (const width of [390,1440]) {
                 }
                 await page.getByRole('button',{name:'Edit details'}).click();
                 await expect(page.getByLabel('First name')).toHaveValue('Test');
-                await page.getByRole('button',{name:'Continue'}).click();
+                await page.locator('[name=adult]').check();
+            await page.getByRole('button',{name:'Continue'}).click();
                 await expect(page.locator('[name=terms]')).not.toBeChecked();
                 await page.getByRole('link',{name:'Sign in',exact:true}).click();
                 await page.getByRole('link',{name:'Forgot password?'}).click();

@@ -7,6 +7,7 @@ use App\Catalog\Catalog;
 use App\Catalog\Outbound;
 use App\Discovery\Collection;
 use App\Discovery\PublicTransport;
+use App\Identity\StudyConsent;
 use App\Models\User;
 use App\Trust\LinkMonitor;
 use Illuminate\Database\QueryException;
@@ -443,14 +444,16 @@ final class CollectionAuditTest extends TestCase
     public function test_concurrent_award_explanation_uses_only_visible_provider_rule(): void
     {
         $student = $this->staff('student');
+        StudyConsent::record($student->id, 'adult_terms');
+        StudyConsent::record($student->id, 'study_granted');
         DB::table('student_profiles')->insert(['user_id' => $student->id, 'receiving_scholarship' => true]);
         $path = '/scholarships/qa-collection';
         $this->get($path)->assertSee('Insufficient information')->assertDontSee('Condition not satisfied');
         DB::table('eligibility_rules')->insert(['revision_id' => $this->fixture['revision'], 'node' => 1, 'operation' => 'eq', 'field' => 'receiving_scholarship', 'operand' => 'false', 'original' => 'Cannot hold another scholarship']);
         $this->get($path)->assertSee('Cannot hold another scholarship')->assertSee('Condition not satisfied')->assertDontSee('Potential match');
-        $this->post('/study', ['receiving_scholarship' => 0])->assertRedirect();
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'receiving_scholarship' => 0])->assertRedirect();
         $this->get($path)->assertSee('Insufficient information');
-        $this->post('/study', ['education_level_id' => DB::table('education_levels')->where('name', 'Undergraduate')->value('id')])->assertRedirect();
+        $this->post('/study', ['study_consent' => '1', 'adult' => '1', 'terms' => 1, 'revision' => 0, 'education_level_id' => DB::table('education_levels')->where('name', 'Undergraduate')->value('id')])->assertRedirect();
         $this->get($path)->assertSee('Potential match')->assertSee('Condition satisfied');
         DB::table('scholarship_providers')->where('id', $this->fixture['provider'])->update(['approval' => 'suspended']);
         $this->get($path)->assertNotFound()->assertDontSee('Cannot hold another scholarship');

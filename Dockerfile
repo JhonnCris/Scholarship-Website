@@ -9,10 +9,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev unzip ca-certificates \
     && docker-php-ext-install pdo_pgsql && a2enmod rewrite headers \
     && sed -i 's#DocumentRoot /var/www/html#DocumentRoot /var/www/html/public#' /etc/apache2/sites-available/000-default.conf \
+    && sed -i 's@CustomLog .*@CustomLog /proc/self/fd/1 "%m %>s %D"@' /etc/apache2/sites-available/000-default.conf \
     && printf '%s\n' 'ServerTokens Prod' 'ServerSignature Off' 'Header always set X-Robots-Tag "noindex, nofollow, noarchive"' \
     '<Directory /var/www/html/public>' 'AllowOverride All' 'Options -Indexes' 'SetEnv HTTPS on' '</Directory>' \
     > /etc/apache2/conf-enabled/qa.conf \
-    && printf '%s\n' 'display_errors=Off' 'expose_php=Off' 'log_errors=On' > /usr/local/etc/php/conf.d/qa.ini
+    && printf '%s\n' 'display_errors=Off' 'expose_php=Off' 'log_errors=On' 'zend.exception_ignore_args=On' > /usr/local/etc/php/conf.d/qa.ini
 WORKDIR /var/www/html
 COPY . .
 COPY --from=frontend /build/public/build ./public/build
