@@ -77,5 +77,11 @@ final class ReleaseAccountTest extends TestCase
         $this->post($origin.'/reset-password', $fields)->assertSessionHasErrors('email');
         $this->post($origin.'/login', compact('email', 'password'))->assertRedirect('/profile');
         $this->get($origin.'/profile')->assertOk();
+        $this->post($origin.'/profile', ['name' => 'Updated Student'])->assertRedirect('/profile');
+        self::assertSame('Updated Student', auth()->user()->fresh()->name);
+        foreach ([0, 1] as $value) {
+            $this->post($origin.'/notifications/preferences', ['updates' => $value])->assertRedirect('/notifications');
+            $this->get($origin.'/notifications')->assertOk()->assertViewHas('updates', (bool) $value);
+        }
     }
 }

@@ -1,6 +1,22 @@
 <x-site active="Notifications">
 <main class="wrap inbox">
     <h1>Notifications</h1>
+    @if(session('preference_status'))<x-state>{{ session('preference_status') }}</x-state>@endif
+    <details class="panel" @if($errors->has('updates')) open @endif>
+        <summary>Notification preferences</summary>
+        <form class="stack" method="post" action="/notifications/preferences">
+            @csrf
+            <label>Scholarship updates in this inbox
+                <select name="updates">
+                    <option value="1" @selected($updates)>As changes happen</option>
+                    <option value="0" @selected(!$updates)>Off</option>
+                </select>
+            </label>
+            @error('updates')<x-state type="error">{{ $message }}</x-state>@enderror
+            <p>Safety notices and tracker reminders remain available. This setting does not send email.</p>
+            <x-button type="submit" secondary>Save preferences</x-button>
+        </form>
+    </details>
     <p class="inbox-count" role="status"><span data-total>{{ $count }}</span> unread · Notifications persist across sessions.</p>
 
     @foreach($reminders as $reminder)

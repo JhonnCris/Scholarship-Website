@@ -42,7 +42,23 @@ final class InboxController extends Controller
 
         $reminders = app(PlannerController::class)->reminders($request->user()->id, $catalog);
 
-        return response()->view('inbox', compact('reminders', 'items', 'count', 'types', 'filter'))->header('Cache-Control', 'private, no-store');
+        $settings = DB::table('notification_preferences')->where('user_id', $request->user()->id)->first();
+        $updates = ! $settings || ($settings->in_app_enabled && $settings->changes_enabled && $settings->cadence === 'immediate');
+
+        return response()->view('inbox', compact('reminders', 'items', 'count', 'types', 'filter', 'updates'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function preferences(Request $request)
+    {
+        $request->validate(['updates' => 'required|boolean']);
+        $enabled = $request->boolean('updates');
+        $values = ['changes_enabled' => $enabled, 'updated_at' => now()];
+        if ($enabled) {
+            $values += ['in_app_enabled' => true, 'cadence' => 'immediate'];
+        }
+        DB::table('notification_preferences')->updateOrInsert(['user_id' => $request->user()->id], $values);
+
+        return redirect()->route('inbox')->with('preference_status', 'Notification preferences saved.');
     }
 
     public function mark(Request $request)

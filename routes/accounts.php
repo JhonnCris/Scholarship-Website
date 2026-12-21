@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
             });
             Route::get('/notifications', [InboxController::class, 'index'])->name('inbox');
             Route::post('/notifications', [InboxController::class, 'mark']);
+            Route::post('/notifications/preferences', [InboxController::class, 'preferences'])->middleware('throttle:10,1,inbox-preferences');
             Route::controller(PlannerController::class)->group(function () {
                 Route::get('/tracker', 'index')->name('tracker');
                 Route::post('/tracker/private', 'create')->middleware('throttle:20,1,private')->name('tracker.create');
