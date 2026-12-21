@@ -23,6 +23,9 @@ $mailReady = \App\Identity\MailjetTransport::available();
 <a class="browse-link" href="/"><x-icon name="arrow-left" size="16"/>Back to home</a>
 </header>
 <main>
+@if(request()->attributes->has('betaGuest') && in_array($page, ['login','register']))
+    @include('beta-account')
+@else
 @include('beta-notice')
 @if(in_array($page,['register','verify']))
 <ol class="signup-progress" aria-label="Account setup">
@@ -129,6 +132,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
     <div class="dialog-actions"><x-button data-dismiss>Back to registration</x-button></div>
 </x-dialog>
 @endforeach
+@endif
 @endif
 </main>
 </body></html>

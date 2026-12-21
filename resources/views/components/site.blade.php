@@ -23,9 +23,12 @@
 @endif
 @else
 <a href="/login" class="signin-link">Sign in</a>
-@unless(app()->environment('staging'))<a href="/register" class="btn join-link">Create account</a>@endunless
+<a href="/register" class="btn join-link">Create account</a>
 @endauth
 </div>@endif</header>
+@if(session('beta_number'))
+    <p class="wrap" role="status"><strong>Account ready. Your tester number is {{ session('beta_number') }}.</strong> Use it with your password to sign in next time.</p>
+@endif
 @include('beta-notice')
 {{ $slot }}
 <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>

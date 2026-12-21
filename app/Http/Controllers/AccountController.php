@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\BetaInvitation;
 use App\Identity\MailjetTransport;
 use App\Identity\StudyConsent;
 use App\Models\User;
@@ -36,6 +37,13 @@ class AccountController extends Controller
 
             return redirect()->route('register')->withErrors(['adult' => 'Registration requires adult confirmation.']);
         }
+        if (app()->environment('staging')) {
+            if ($request->has('email')) {
+                throw ValidationException::withMessages(['email' => 'Only invitation codes are accepted in this beta.']);
+            }
+
+            return $this->activateInvitation($request);
+        }
         $email = $this->email($request);
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
@@ -53,9 +61,6 @@ class AccountController extends Controller
         }
         if (! MailjetTransport::available()) {
             throw ValidationException::withMessages(['email' => 'Registration is paused until email delivery is available.']);
-        }
-        if (app()->environment('staging') && ! MailjetTransport::permitsRecipient($email)) {
-            throw ValidationException::withMessages(['email' => 'Please use the address approved for this private test.']);
         }
         try {
             $user = DB::transaction(function () use ($data, $email) {
@@ -95,18 +100,57 @@ class AccountController extends Controller
         return redirect()->route('verification.notice');
     }
 
+    private function activateInvitation(Request $request): RedirectResponse
+    {
+        abort_unless($request->attributes->has('betaGuest'), 403);
+        $data = $request->validate([
+            'invitation' => ['required', 'string', 'max:32'],
+            'password' => self::PASSWORD,
+            'terms' => 'accepted',
+        ]);
+        $code = strtolower(str_replace([' ', '-'], '', $data['invitation']));
+        $user = DB::transaction(function () use ($code, $data) {
+            $email = BetaInvitation::email('guest'.substr($code, 0, 2));
+            /** @var User|null $user */
+            $user = $email ? User::query()->where('email', $email)->lockForUpdate()->first() : null;
+            if (! $user instanceof User || ! BetaInvitation::consume($user, $code)) {
+                throw ValidationException::withMessages(['invitation' => 'Check your code. If you already used it, sign in with your tester number.']);
+            }
+            $user->forceFill(['password' => $data['password'], 'session_version' => $user->session_version + 1])->save();
+            StudyConsent::record($user->id, 'adult_terms');
+
+            return $user;
+        });
+        Auth::login($user);
+        $request->session()->regenerate();
+        $request->session()->put(['session_version' => (int) $user->session_version, 'beta_enrolled' => true]);
+
+        return redirect()->route('search')->with('beta_number', substr($code, 0, 2));
+    }
+
     public function login(Request $request): RedirectResponse
     {
-        $email = $this->email($request);
-        if (app()->environment('staging') && preg_match('/^isko-guest0[1-5]@example\.test$/D', $email)
-            && $request->attributes->get('betaGuest') !== $email) {
-            abort(403);
+        $invited = $request->attributes->has('betaGuest');
+        if ($invited) {
+            $number = $request->validate(['tester' => ['required', 'string', 'regex:/^0?[1-5]$/D']])['tester'];
+            $email = BetaInvitation::email('guest0'.(int) $number);
+            if (! $email || ! BetaInvitation::enrolled($email)) {
+                throw ValidationException::withMessages(['tester' => 'Check your tester number and password. First visit? Create your account using your code.']);
+            }
+        } else {
+            $email = $this->email($request);
+            if (app()->environment('staging') && preg_match('/^isko-guest0[1-5]@example\.test$/D', $email)) {
+                abort(403);
+            }
         }
         $password = $request->validate(['password' => 'required|string|max:128'])['password'];
         $valid = Auth::attemptWhen(['email' => $email, 'password' => $password, 'account_status' => 'active'],
             fn (User $user) => $user->hasRole('student') && ! $user->hasRole('administrator', 'super_administrator', 'reviewer'));
         if (! $valid) {
-            throw ValidationException::withMessages(['email' => 'Unable to sign in with these credentials.']);
+            throw ValidationException::withMessages([($invited ? 'tester' : 'email') => 'Unable to sign in with these credentials.']);
+        }
+        if ($invited) {
+            $request->session()->put('beta_enrolled', true);
         }
         $request->session()->regenerate();
         $request->session()->put('session_version', (int) $request->user()->session_version);
@@ -152,6 +196,13 @@ class AccountController extends Controller
 
     public function reset(Request $request): RedirectResponse
     {
+        if (app()->environment('staging')) {
+            if ($request->has('email')) {
+                throw ValidationException::withMessages(['email' => 'Only invitation codes are accepted in this beta.']);
+            }
+
+            return $this->activateInvitation($request);
+        }
         $email = $this->email($request);
         $data = $request->validate(['password' => self::PASSWORD, 'token' => 'required|string|max:256']);
         $status = DB::transaction(function () use ($email, $data) {

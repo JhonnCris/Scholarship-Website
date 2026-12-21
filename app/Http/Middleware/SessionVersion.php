@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Identity\BetaInvitation;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,9 +14,14 @@ final class SessionVersion
     {
         $user = $request->user();
         if ($user && app()->environment('staging')) {
-            $guest = $request->attributes->get('betaGuest');
-            if (($guest && $guest !== $user->email) || (! $guest && preg_match('/^isko-guest0[1-5]@example\.test$/D', $user->email))) {
-                return response('Use a separate browser session for this invitation.', 403, ['Cache-Control' => 'private, no-store']);
+            $guest = $request->attributes->has('betaGuest');
+            if (($guest && (! $request->session()->get('beta_enrolled') || ! BetaInvitation::enrolled($user->email)))
+                || (! $guest && preg_match('/^isko-guest0[1-5]@example\.test$/D', $user->email))) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->withErrors(['tester' => 'Your test session ended. Please sign in again.']);
             }
         }
         if ($user && ($user->account_status !== 'active' ||

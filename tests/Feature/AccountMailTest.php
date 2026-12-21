@@ -49,7 +49,7 @@ final class AccountMailTest extends TestCase
             app(AccountController::class)->register($request);
             self::fail('Unapproved registration was accepted');
         } catch (ValidationException $e) {
-            self::assertSame('Please use the address approved for this private test.', $e->errors()['email'][0]);
+            self::assertSame('Only invitation codes are accepted in this beta.', $e->errors()['email'][0]);
         }
         self::assertFalse(User::where('email', $email)->exists());
         Http::assertNothingSent();

@@ -1,3 +1,16 @@
+@if(request()->attributes->has('betaGuest'))
+<p class="eyebrow">IskoLink beta · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
+@if($terms)
+    <h1>Terms and Conditions</h1>
+    <p>Anyone can browse. Only invited adults may set up a test account. Use only your own code and a unique test password. Do not share credentials or submit personal information or applications during testing.</p>
+    <p>Saving a page does not apply for an award. Check dates and requirements with the provider. External sites have their own policies. Your invitation can expire or be revoked.</p>
+@else
+    <h1>Privacy Notice</h1>
+    <p>Invited adults use a numbered test account. We store a password hash, your acceptance, bookmarks and session and security records. We do not ask you for your name, email or study information. Essential cookies keep you signed in.</p>
+    <p>Render and MonsterASP host this beta in Europe. Network and browser information, including IP address and requested URLs, may appear in logs. Do not enter personal details in searches or feedback. Email reveals your sender address.</p>
+    <p>Access expires within 14 days of invitation. This does not delete account records or backups. Automatic deletion is off. Contact us below for questions, access, corrections, objections or deletion requests. You may also contact the National Privacy Commission.</p>
+@endif
+@else
 <p class="eyebrow">Restricted review · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
             @if($terms)
                 @unless($embedded??false)<h1>Terms and Conditions</h1>@endunless
@@ -26,6 +39,7 @@
 <p>We aim to process approved deletion requests within 30 days. We review inactive accounts after 12 months and notify you before any closure. Our security log target is 90 days. Legal or security holds may extend retention. Internal references may remain linkable. Our backup target is seven daily and four weekly encrypted copies. Copies expire separately. Automated expiry is not yet verified.</p>
                 @unless($embedded??false)<a href="{{ route('terms') }}">Read the Terms and Conditions</a>@endunless
             @endif
+@endif
 <h2>Questions and requests</h2>
 <p>@if(config('discovery.operator')){{ config('discovery.operator') }} operates IskoLink as an individual and is the designated privacy contact.@endif For assistance, corrections, unsafe links or an appeal, @include('privacy-contact'). Do not include private documents or passwords.</p>
 @if(config('discovery.safety_contact') !== config('discovery.privacy_email')) @include('support-contact') @endif

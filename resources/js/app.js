@@ -310,3 +310,13 @@ researchFilter?.addEventListener('input', () => {
     }
     panel.querySelector('[data-research-count]').textContent = query ? count+' matching records' : '';
 });
+
+const revealTestPassword = document.querySelector('[data-show-test]');
+if (revealTestPassword) {
+    revealTestPassword.hidden = false;
+    revealTestPassword.querySelector('input').addEventListener('change', event => {
+        for (const input of event.target.form.querySelectorAll('[name=password], [name=password_confirmation]')) {
+            input.type = event.target.checked ? 'text' : 'password';
+        }
+    });
+}
