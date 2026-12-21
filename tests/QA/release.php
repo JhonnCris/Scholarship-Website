@@ -6,6 +6,8 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
+// Negative control on a non-deploying branch only. Simulate an unsafe configuration in memory.
+config(['app.debug' => true]);
 // Check effective values, including cached config. Never print credentials.
 $expected = [
     'app.env' => 'production', 'app.debug' => false, 'app.erasure_enabled' => false,
