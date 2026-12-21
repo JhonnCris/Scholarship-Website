@@ -1,5 +1,6 @@
-<h2>New discoveries</h2>
-<p>Accepted announcements go to the <a href="/admin/reviews">verification queue</a>. They stay private until publication.</p>
+<section class="sheet">
+<div class="sheet-head"><h2><x-icon name="compass"/>New discoveries</h2>
+<a class="desk-link" href="/admin/reviews">Verification queue <x-icon name="arrow-right" size="17"/></a></div>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
 @forelse(\App\Discovery\FeedInbox::pending()->orderByDesc('snap.id')->limit(20)->get(['snap.id','snap.passage','p.name']) as $lead)
@@ -25,14 +26,17 @@
     @endif
 </article>
 @empty
-<p class="admin-empty">No new announcements to review.</p>
+<div class="inbox-note"><x-icon name="check" size="22"/><div><strong>No new announcements to review.</strong>
+<p>New discoveries stay private until you verify and publish them.</p></div></div>
 @endforelse
+</section>
+<section class="sheet folds">
 @php
     $eligible=\App\Discovery\OfficialCalls::eligible();
 @endphp
 @if($ownerSources?->isNotEmpty())
-<details class="panel stack">
-<summary>Catalog sources and retrieval permissions</summary>
+<details class="stack">
+<summary><x-icon name="bank" size="21"/>Catalog sources and retrieval permissions</summary>
 <p>Only register a feed if its provider permits retrieval at this exact address. The permission ends on the date entered or earlier if trust expires. Each discovery still needs administrator approval.</p>
 @foreach($ownerSources as $source)
 <details>
@@ -76,8 +80,8 @@
 @if($ownerSources->nextPageUrl())<a href="{{ $ownerSources->nextPageUrl() }}">Next sources</a>@endif
 </details>
 @endif
-<details class="panel research">
-    <summary>Additional research · {{ count(config('research_leads.records')) }} original records</summary>
+<details class="research">
+    <summary><x-icon name="book-open" size="21"/>Additional research · {{ count(config('research_leads.records')) }} original records</summary>
     <p>Manual checks on {{ config('research_leads.checked') }}. Dates reflect the cited pages on that day. These notes record the original check. Current status may have changed.</p>
     <p>Check the latest notice, reuse terms, application instructions, costs and exact destinations. Resolve missing dates and documents before proposing any source.</p>
     <label>Find a research record<input type="search" data-research-filter placeholder="Program, provider, location or ID"></label>
@@ -104,7 +108,13 @@
     </details>
     @endforeach
 </details>
-<h2>Scholarship programs</h2>
+</section>
+<section class="sheet folds" data-directory>
+<div class="sheet-head">
+<h2>Scholarship programs <span class="tag" aria-live="polite" data-total>{{ count(config('official_calls')) }}</span></h2>
+<label hidden data-search><x-icon name="magnifying-glass" size="19"/><input type="search" placeholder="Search program or provider" aria-label="Search program or provider"></label>
+</div>
+<p hidden data-no-results>No programs found. Try another name or provider.</p>
 @foreach(config('official_calls') as $key=>$call)
     @php
         $row=$items->first(fn($item)=>$item->registry_key==='official-'.$key && $item->official_url===$call['url']);
@@ -112,8 +122,9 @@
         $closed=isset($call['deadline_at']) ? now()->gte($call['deadline_at']) : (isset($call['deadline']) && $call['deadline'] < now('Asia/Manila')->toDateString());
         $window=($call['opens']??'') > now('Asia/Manila')->toDateString()?'Upcoming':(isset($call['opens']) || ($call['confirmed_open']??false)?'Open':'Check application status');
     @endphp
-    <details class="panel stack program">
-        <summary><span>{{ $call['title'] }}</span><small>{{ $call['provider'] }}</small></summary>
+    <details class="stack program">
+        <summary><span>{{ $call['title'] }} <small>{{ $call['provider'] }}</small></span>
+            <span class="tag" data-tone="{{ $closed?'closed':strtolower($window) }}">{{ $closed?'Closed':($window==='Check application status'?'Check dates':$window) }}</span></summary>
         <div>
             <p class="muted">{{ $call['area'] }} · {{ $call['cycle'] }}</p>
         </div>
@@ -172,3 +183,4 @@
         @endif
     </details>
 @endforeach
+</section>

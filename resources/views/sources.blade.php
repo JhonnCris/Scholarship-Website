@@ -1,4 +1,4 @@
-<x-admin title="Trusted sources"><main id="content" class="recommendations stack">
+<x-admin title="Trusted sources"><main id="content" class="recommendations stack desk">
 <h1>Trusted sources</h1>
 @if(config('discovery.directory_only'))
 <p>Explore links to official provider websites. These links do not grant collection rights. Collection and replay are disabled.</p>

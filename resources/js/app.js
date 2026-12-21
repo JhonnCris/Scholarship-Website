@@ -334,3 +334,22 @@ if (revealTestPassword) {
         }
     });
 }
+
+const directory = document.querySelector('[data-directory]');
+if (directory) {
+    const search = directory.querySelector('[data-search]');
+    const programs = [...directory.querySelectorAll('.program')].map(row => ({
+        row, name: row.querySelector('summary > span').textContent.toLowerCase(),
+    }));
+    search.hidden = false;
+    search.querySelector('input').addEventListener('input', event => {
+        const query = event.target.value.trim().toLowerCase();
+        let total = 0;
+        for (const {row, name} of programs) {
+            row.hidden = !name.includes(query);
+            if (!row.hidden) total++;
+        }
+        directory.querySelector('[data-total]').textContent = total;
+        directory.querySelector('[data-no-results]').hidden = total !== 0;
+    });
+}
