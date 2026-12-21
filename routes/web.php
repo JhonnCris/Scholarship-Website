@@ -3,7 +3,7 @@
 use App\Http\Controllers\CatalogController;
 use Illuminate\Support\Facades\Route;
 
-if (app()->environment('local', 'testing', 'staging', 'production')) {
+if (app()->environment('local', 'testing', 'staging', 'production', 'preflight')) {
     require __DIR__.'/accounts.php';
     Route::controller(CatalogController::class)->group(function () {
         Route::get('/', 'browse')->name('home');

@@ -35,7 +35,7 @@ final class MailjetTransport extends AbstractTransport
             return self::configured();
         }
 
-        return app()->runningUnitTests()
+        return app()->environment('preflight') || app()->runningUnitTests()
             || ! in_array(config('mail.default'), ['array', 'log', 'mailjet'], true);
     }
 

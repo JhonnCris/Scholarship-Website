@@ -3,6 +3,7 @@
 use App\Models\User;
 
 return [
+    'verification' => ['expire' => env('APP_ENV') === 'preflight' ? 2 : 60],
 
     /*
     |--------------------------------------------------------------------------
@@ -96,7 +97,7 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
+            'expire' => env('APP_ENV') === 'preflight' ? 2 : 60,
             'throttle' => 60,
         ],
     ],
