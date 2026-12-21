@@ -201,7 +201,9 @@ final class Collection
         $id = DB::table('scholarship_revisions')->insertGetId(['scholarship_id' => $cycle->id, 'revision_number' => ($last->revision_number ?? 0) + 1, 'snapshot_id' => $snapshot->id,
             'title' => $data['name'], 'description' => $data['description'], 'summary' => mb_substr($data['description'], 0, 240),
             'benefits' => $data['benefits'] ?? null, 'eligibility' => $data['eligibility'] ?? null, 'instructions' => $data['instructions'] ?? null,
-            'opens_on' => $call['opens'] ?? $data['opens'] ?? null, 'confirmed_open' => $data['open'] ?? null, 'deadline_date' => $data['deadline'] ?? null, 'reason' => 'Stored source extraction', 'created_at' => now('UTC')->toIso8601String()]);
+            'opens_on' => $call['opens'] ?? $data['opens'] ?? null, 'confirmed_open' => $data['open'] ?? null,
+            'deadline_at' => $call['deadline_at'] ?? null, 'deadline_date' => isset($call['deadline_at']) ? null : ($data['deadline'] ?? null),
+            'reason' => 'Stored source extraction', 'created_at' => now('UTC')->toIso8601String()]);
         if ($call) {
             OfficialCalls::classify($id, $call);
         } elseif ($official) {

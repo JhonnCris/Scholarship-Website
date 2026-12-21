@@ -33,6 +33,22 @@ final class CatalogController extends Controller
             return $this->matches($request, app(Eligibility::class));
         }
         $filters = $this->catalog->validate($request->query());
+        if ($request->attributes->has('betaGuest')) {
+            $options = $this->catalog->visible(true)->get(['title', 'provider', 'cycle']);
+            $words = $options->flatMap(fn ($row) => [$row->title, $row->provider, $row->cycle])
+                ->push('Scholarship', 'Scholarships')->unique()->values();
+            $terms = preg_split('/\s+/u', $words->implode(' '), -1, PREG_SPLIT_NO_EMPTY);
+            $suggestions = $words->concat($terms)->unique()->values()->all();
+            foreach (['q', 'provider', 'cycle'] as $key) {
+                $value = trim($filters[$key] ?? '');
+                if ($value === '') {
+                    continue;
+                }
+                $lookup = $key === 'q' ? preg_replace('/\s+scholarships?$/iu', '', $value) : $value;
+                abort_unless($words->contains(fn ($text) => mb_stripos($text, $lookup) !== false), 422, 'Use a listed scholarship, cycle or provider.');
+            }
+            $request->attributes->set('betaWords', $suggestions);
+        }
         $size = $home ? 3 : 10;
         $query = $this->catalog->search($filters);
         $page = (int) ($filters['page'] ?? 1);

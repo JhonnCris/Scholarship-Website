@@ -12,16 +12,21 @@
 <a href="/admin">Administration</a>
 @else
 @php($personal=auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
-<x-navigation :active="$active" :items="['Home'=>['house','/'],'Explore'=>['compass','/search']]+(config('discovery.directory_only')?[]:['Open now'=>['calendar-check','/search?status[]=open&sort=deadline']])+($personal?['Saved'=>['bookmark-simple','/saved'],'Tracker'=>['clipboard-text','/tracker']]:[])"/>
+<x-navigation :active="$active" :items="['Home'=>['house','/'],'Explore'=>['compass','/search']]+(config('discovery.directory_only')?[]:['Open now'=>['calendar-check','/search?status[]=open&sort=deadline']])+($personal?['Saved'=>['bookmark-simple','/saved']]+(request()->attributes->has('betaGuest')?[]:['Tracker'=>['clipboard-text','/tracker']]):[])"/>
 <div class="row account">
-@include('bell')
+@unless(request()->attributes->has('betaGuest')) @include('bell') @endunless
 @auth
+@if(request()->attributes->has('betaGuest'))
+<form method="post" action="/logout">@csrf<button type="submit" class="btn secondary">Sign out</button></form>
+@else
 <a href="/profile" aria-label="Profile" @if(request()->routeIs('profile','study','privacy')) aria-current="page" @endif><x-icon name="user-circle"/></a>
+@endif
 @else
 <a href="/login" class="signin-link">Sign in</a>
-<a href="/register" class="btn join-link">Create account</a>
+@unless(app()->environment('staging'))<a href="/register" class="btn join-link">Create account</a>@endunless
 @endauth
 </div>@endif</header>
+@include('beta-notice')
 {{ $slot }}
 <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
 </body></html>

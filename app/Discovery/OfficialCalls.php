@@ -47,7 +47,7 @@ final class OfficialCalls
         if (isset($call['instructions'])) {
             $fields['Instructions'] = $call['instructions'];
         }
-        if (isset($call['opens'])) {
+        if (isset($call['opens']) || ($call['confirmed_open'] ?? false)) {
             $fields['Open'] = 'yes';
         }
         $lines = [];

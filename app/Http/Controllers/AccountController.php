@@ -98,6 +98,10 @@ class AccountController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $email = $this->email($request);
+        if (app()->environment('staging') && preg_match('/^isko-guest0[1-5]@example\.test$/D', $email)
+            && $request->attributes->get('betaGuest') !== $email) {
+            abort(403);
+        }
         $password = $request->validate(['password' => 'required|string|max:128'])['password'];
         $valid = Auth::attemptWhen(['email' => $email, 'password' => $password, 'account_status' => 'active'],
             fn (User $user) => $user->hasRole('student') && ! $user->hasRole('administrator', 'super_administrator', 'reviewer'));
@@ -113,7 +117,7 @@ class AccountController extends Controller
             return redirect()->route('details', $slug);
         }
 
-        return redirect()->route('profile');
+        return redirect()->route($request->attributes->has('betaGuest') ? 'search' : 'profile');
     }
 
     public function logout(Request $request): RedirectResponse

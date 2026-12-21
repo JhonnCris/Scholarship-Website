@@ -29,7 +29,7 @@
                 <h2>Eligibility assessment</h2>
                 <p>{{ $assessment==='yes'?'Potential match':$labels[$assessment] }}. The provider makes the final decision.</p>
                 @if($reasons)<ul>@foreach($reasons as [$reason,$state])<li>{{ $reason }} — {{ $labels[$state] }}</li>@endforeach</ul>@endif
-                @if($assessment==='unknown' && auth()->user()?->hasVerifiedEmail())<a href="{{ route('study') }}">Review my study profile</a>@endif
+                @if(! request()->attributes->has('betaGuest') && $assessment==='unknown' && auth()->user()?->hasVerifiedEmail())<a href="{{ route('study') }}">Review my study profile</a>@endif
             </section>
             <section>
                 <h2>Required documents</h2>
@@ -54,7 +54,7 @@
                     <x-badge status="verified"/>
                 @endif
                 <h3>{{ $item->provider }}</h3>
-                @if(auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
+                @if(! request()->attributes->has('betaGuest') && auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
                 <form data-inline method="post" action="{{ route('provider.follow',$item->slug) }}">@csrf<x-button secondary type="submit" name="action" :value="$following?'unfollow':'follow'">{{ $following?'Unfollow provider':'Follow provider' }}</x-button></form>
                 @endif
                 <p>{{ match ($item->method) {'human'=>'Reviewed by a person', 'owner'=>'Official announcement checked', default=>'Automatically verified'} }} · {{ Illuminate\Support\Carbon::parse($item->checked_at)->tz('Asia/Manila')->format('M j, Y') }}</p>

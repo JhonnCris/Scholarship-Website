@@ -18,11 +18,13 @@
 <form data-inline method="post" action="{{ route('save',$item->slug) }}">@csrf
 <x-button type="submit"><x-icon name="bookmark-simple" size="20"/>Save</x-button></form>
 @endif
+@unless(request()->attributes->has('betaGuest'))
 @if(isset($tracked) && $tracked)
 <a class="btn secondary" href="/tracker">View tracker</a>
 @elseif(in_array($item->availability,['open','upcoming']))
 <form method="post" data-inline action="{{ route('tracker.track',$item->slug) }}">@csrf<x-button type="submit" secondary>Add to tracker</x-button></form>
 @endif
+@endunless
 @endif
 @endguest
 </div>

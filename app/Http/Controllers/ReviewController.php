@@ -275,7 +275,7 @@ final class ReviewController extends Controller
             }
             $transcriber = DB::table('audit_logs')->where(['entity_type' => 'source_snapshots', 'entity_id' => $r->snapshot_id, 'action' => 'transcribed'])->first();
             if (config('discovery.official') && ! InitialCatalog::authorized($r->snapshot_id) && ! InitialCatalog::collected($r->snapshot_id)) {
-                abort_unless($transcriber && $r->benefits && $r->eligibility && $r->deadline_date, 409);
+                abort_unless($transcriber && $r->benefits && $r->eligibility && ($r->deadline_date || $r->deadline_at), 409);
             }
             if ($transcriber) {
                 abort_unless($transcriber->actor_id, 403);

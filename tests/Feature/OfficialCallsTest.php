@@ -10,6 +10,7 @@ use App\Identity\StudyConsent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\CatalogFixture;
 use Tests\TestCase;
 
@@ -39,11 +40,11 @@ final class OfficialCallsTest extends TestCase
         CatalogFixture::create('not-official');
         $this->get('/')->assertOk()->assertSee('Open now')->assertDontSee('AD ASTRA');
         $this->get('/providers')->assertOk()->assertSee('Davao City eScholar');
-        $this->get('/search')->assertOk()->assertDontSee('LCCK')->assertDontSee('Stipendium Hungaricum')->assertDontSee('SM College Scholarship')->assertDontSee('not-official');
+        $this->get('/search')->assertOk()->assertDontSee('NASCENT SAS')->assertDontSee('Public Health')->assertDontSee('LCCK')->assertDontSee('Stipendium Hungaricum')->assertDontSee('SM College Scholarship')->assertDontSee('not-official');
         $this->get('/scholarships/not-official')->assertNotFound();
         $this->post('/admin/sources/official/sm-college')->assertRedirect();
         $this->asStaff();
-        $this->get('/admin/sources')->assertOk()->assertSee('LCCK')->assertSee('R52')->assertSee('Fee hold')->assertSee('Stipendium Hungaricum')->assertSee('DCWD College Scholarships')->assertSee('On hold')->assertSee('Closed');
+        $this->get('/admin/sources')->assertOk()->assertSee('NASCENT SAS')->assertSee('Public Health')->assertSee('20:00 PHT')->assertSee('LCCK')->assertSee('R52')->assertSee('Fee hold')->assertSee('Stipendium Hungaricum')->assertSee('DCWD College Scholarships')->assertSee('On hold')->assertSee('Closed');
         $this->post('/admin/sources/official/dcwd-2027')->assertStatus(409);
         $this->post('/admin/sources/official/lcck')->assertStatus(409);
         foreach (config('research_leads.records') as $id => [$status,$references,$provider,$program,$period,$date,$facts,$hold,$level,$route]) {
@@ -64,13 +65,18 @@ final class OfficialCallsTest extends TestCase
         }
     }
 
-    public function test_verified_cycle_transitions_to_closed_without_resurfacing_demo_records(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_verified_cycle_transitions_to_closed_without_resurfacing_demo_records(bool $timed): void
     {
         $now = now('Asia/Manila')->addDay();
         $call = ['provider' => 'Fixture foundation', 'title' => 'Fixture entry award', 'area' => 'Selected locations', 'cycle' => 'test',
             'url' => 'https://official.example.test/award', 'benefits' => 'Tuition', 'eligibility' => 'Entry students only', 'entry' => true,
             'level' => 'Senior high school', 'type' => 'Foundation', 'terms' => 'Local test fixture only', 'opens' => $now->toDateString(), 'deadline' => $now->toDateString()];
         $call['regions'] = ['XI'];
+        if ($timed) {
+            $call['deadline_at'] = $now->copy()->setTime(20, 0)->utc()->toIso8601String();
+        }
         $call['instructions'] = 'Check the sample provider intake.';
         config(['official_calls' => ['sample' => $call]]);
         $fake = $this->mock(PublicTransport::class);
@@ -121,6 +127,12 @@ final class OfficialCallsTest extends TestCase
         $this->get('/scholarships/'.$listing->slug)->assertOk()->assertSee($call['instructions']);
         $this->post('/save/'.$listing->slug)->assertRedirect();
         $this->get('/saved')->assertOk()->assertSee($call['title']);
+        if ($timed) {
+            $this->get('/scholarships/'.$listing->slug)->assertSee('20:00 PHT');
+            $this->travelTo($now->copy()->setTime(20, 0)->utc());
+            $this->get('/search?status[]=open')->assertDontSee($call['title']);
+            $this->get('/search?status[]=closed')->assertSee($call['title']);
+        }
         $this->travelTo($now->copy()->addDay()->startOfDay()->utc());
         $this->get('/search?status[]=open')->assertDontSee($call['title']);
         $this->get('/search?matches=1')->assertDontSee($call['title']);

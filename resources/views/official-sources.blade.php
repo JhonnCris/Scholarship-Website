@@ -82,7 +82,8 @@
     @php
         $row=$items->first(fn($item)=>$item->registry_key==='official-'.$key && $item->official_url===$call['url']);
         $active=$row?->proposal && now()->lt($row->expires_at);
-        $closed=isset($call['deadline']) && $call['deadline'] < now('Asia/Manila')->toDateString();
+        $closed=isset($call['deadline_at']) ? now()->gte($call['deadline_at']) : (isset($call['deadline']) && $call['deadline'] < now('Asia/Manila')->toDateString());
+        $window=($call['opens']??'') > now('Asia/Manila')->toDateString()?'Upcoming':(isset($call['opens']) || ($call['confirmed_open']??false)?'Open':'Check application status');
     @endphp
     <article class="panel stack">
         <div>
@@ -91,7 +92,7 @@
             <p>{{ $call['provider'] }}</p>
         </div>
         @if(isset($eligible[$key]))
-            <strong>{{ $closed?'Closed':(($call['opens']??'') > now('Asia/Manila')->toDateString()?'Upcoming':'Check application status') }} · Deadline {{ $call['deadline'] }}</strong>
+            <strong>{{ $closed?'Closed':$window }} · Deadline {{ $call['deadline'] }}@isset($call['deadline_at']) {{ \Illuminate\Support\Carbon::parse($call['deadline_at'])->tz('Asia/Manila')->format('H:i') }} PHT @endisset</strong>
             <p>{{ $call['benefits'] }}</p>
         @endif
         <p>{{ $call['eligibility'] }}</p>

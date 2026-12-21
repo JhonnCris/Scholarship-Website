@@ -4,6 +4,11 @@
 return [
     'checked' => '2026-12-21',
     'sources' => [
+        'NAS' => 'https://nas.edu.ph/application/',
+        'NASDATES' => 'https://www2.naga.gov.ph/nas-opens-scholarship-opportunities-to-naga-youth/',
+        'BGFC' => 'https://www.bgfc.edu.ph/announcements/scholarship-applications-for-a-y-2027-2028',
+        'MCFA' => 'https://mc.edu.ph/admissions/mc-scholarships/heu/',
+        'SU27' => 'https://su.edu.ph/news/su-to-grant-10-new-full-scholarships-yearly-sustain-40-scholars/',
         'ADDU' => 'https://www.addu.edu.ph/scholarships-and-financial-aid/',
         'ATO' => 'https://davaocity.gov.ph/education/ato-na-scholarship-for-student-athletes-opens-september-2026/',
         'SEA' => 'https://www.searca.org/scholarships',
@@ -54,6 +59,11 @@ return [
     ],
     // Status at check, references, provider, program, window, source date, evidence, hold, level, application route.
     'records' => [
+        'R61' => ['Open', 'NAS NASDATES', 'National Academy of Sports · Nationwide', 'NASCENT SAS · Student-athlete scholarship', '2026-10-07 – 2027-03-05', '2027–28 intake', 'Natural-born Filipino entrants to Grade 7 or 8, minimum 80% average, maximum ages 14 and 15 respectively at school start, fitness and focus-sport criteria. Covers school costs, accommodation, meals, supplies and sports support.', 'Junior high is outside current matching levels. Keep minors out of account testing and do not collect identifying or medical documents.', 'Junior high school', 'Parent or guardian checks the academy application instructions and submits directly to NAS'],
+        'R62' => ['Pending', 'BGFC', 'Bucas Grande Foundation College · Mindanao', 'Student Assistant Scholarship', 'Indexed notice Nov 3, 2026 – Jan 29, 2027', '2026-11-03', 'College guidance office announcement. No confirmed value, duties or detailed eligibility.', 'Direct retrieval unavailable. Confirm qualification and award conditions with the college.', 'Undergraduate', 'Guidance Office'],
+        'R63' => ['Pending', 'BGFC', 'Bucas Grande Foundation College · Mindanao', 'Athletic Scholarship', 'Indexed notice Nov 3, 2026 – Jan 29, 2027', '2026-11-03', 'College athletics track. Benefit and sports selection rules need confirmation.', 'Direct retrieval unavailable. Verify the requirements and current cycle.', 'Undergraduate', 'Guidance Office'],
+        'R64' => ['Pending', 'MCFA', 'Miriam College', 'Higher Education Unit Financial Aid', '2027–28 cycle unconfirmed', 'Conflicting pages', 'Incoming and continuing students. The index mentions February and April 2027 deadlines, but direct content displayed the previous intake.', 'Do not label open without a consistent current call.', 'Undergraduate', 'College scholarships office'],
+        'R65' => ['Pending', 'SU27', 'Silliman University', 'Incoming first-year full scholarships', '2027–28 announcement only', 'No dated application round', 'Ten places announced for graduates among the top two of their senior high class. The award includes tuition, other fees, board and lodging for four years.', 'Wait for the actual application period and process.', 'Undergraduate', 'University scholarship office'],
         'R01' => ['Open', 'K0 E3', 'Benilde Manila', 'HONORS', '2026-09-15 – 2027-01-20', 'Undated', 'Incoming public or parochial school graduate, 90% average and 85% floor. Academic and leadership evidence. Full tuition and fees.', 'Fee hold', 'Undergraduate', 'https://apply.benilde.edu.ph/'],
         'R02' => ['Open', 'K0 E3', 'Benilde Manila', 'Br. Benildo Feliciano FSC', '2026-09-15 – 2027-01-20', 'Undated', 'DLSP secondary graduate with honors. 90% average and 85% floor. Honors and grade evidence. Tuition, fees and monthly allowance.', 'Fee hold', 'Undergraduate', 'https://apply.benilde.edu.ph/'],
         'R03' => ['Open', 'K0 E3', 'Benilde Manila', 'Saint Mutien Marie Wiaux', '2026-09-15 – 2027-01-20', 'Undated', 'Arts or design schools specified by Benilde. 85% average and 80% floor. Portfolio and certificates. Tuition only.', 'Fee hold', 'Undergraduate', 'https://apply.benilde.edu.ph/'],

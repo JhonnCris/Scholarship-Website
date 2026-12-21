@@ -1,7 +1,7 @@
 <x-site active="Saved">
 <main class="wrap stack recommendations">
-<div class="row spread"><h1>Saved scholarships</h1><a href="/tracker">Personal tracker</a></div>
-@if(config('discovery.official'))<a href="/saved/providers">Saved provider pages</a>@endif
+<div class="row spread"><h1>Saved scholarships</h1>@unless(request()->attributes->has('betaGuest'))<a href="/tracker">Personal tracker</a>@endunless</div>
+@if(config('discovery.official') && !request()->attributes->has('betaGuest'))<a href="/saved/providers">Saved provider pages</a>@endif
 <p>Compare deadlines and open a scholarship to review its eligibility and application instructions.</p>
 @forelse($items as $item)
 <article class="panel stack">

@@ -23,6 +23,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
 <a class="browse-link" href="/"><x-icon name="arrow-left" size="16"/>Back to home</a>
 </header>
 <main>
+@include('beta-notice')
 @if(in_array($page,['register','verify']))
 <ol class="signup-progress" aria-label="Account setup">
     @foreach(['Details','Security','Verify'] as $step)
@@ -57,7 +58,11 @@ $mailReady = \App\Identity\MailjetTransport::available();
     </div>
 @endif
 @if($page==='reset')<input type="hidden" name="token" value="{{ $token }}">@endif
+@if(request()->attributes->has('betaGuest'))
+<x-field label="Assigned test account" name="email" type="email" autocomplete="off" :value="request()->attributes->get('betaGuest')" readonly/>
+@else
 <x-field label="Email address" name="email" type="email" autocomplete="email" placeholder="student@example.com" :value="old('email',request()->string('email')->toString())" required/>
+@endif
 @if($page==='register')
     <x-button data-next hidden>Continue <x-icon name="arrow-right" size="16"/></x-button>
 </fieldset>
@@ -69,7 +74,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
 <div class="password-block">
     <div class="row spread">
         <label for="password">Password</label>
-        @if($page==='login')<a href="{{ route('password.request') }}">Forgot password?</a>@endif
+        @if($page==='login' && !request()->attributes->has('betaGuest'))<a href="{{ route('password.request') }}">Forgot password?</a>@endif
     </div>
     <input id="password" name="password" type="password" autocomplete="{{ $page==='login'?'current-password':'new-password' }}" placeholder="Enter your password" required @if($page!=='login') aria-describedby="password-hint" minlength="15" @endif>
     @error('password')<x-state type="error">{{ $message }}</x-state>@enderror
@@ -92,7 +97,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
 </form>
 <div class="auth-switch">
     @if($page==='login')
-        New to IskoLink? <a href="{{ route('register') }}">Create account</a>
+        @if(app()->environment('staging'))Invitation only. Use your assigned test password.@else New to IskoLink? <a href="{{ route('register') }}">Create account</a>@endif
     @elseif($page==='register')
         Already have an account? <a href="{{ route('login') }}">Sign in</a>
     @else

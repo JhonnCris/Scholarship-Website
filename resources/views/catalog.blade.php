@@ -6,7 +6,7 @@
     <div class="wrap explore-intro">
         <h1>{{ $openOnly?'Open scholarships':'Explore scholarships' }}</h1>
         <p>{{ $openOnly?'These scholarships are accepting applications now. Check the deadline before applying.':'Find opportunities by keyword, education level, location or provider.' }}</p>
-        @if(config('discovery.official'))<p><a href="/providers">Browse official provider pages</a> · <a href="/search?status[]=closed">Closed scholarships</a></p>@endif
+        @if(config('discovery.official'))<p>@unless(request()->attributes->has('betaGuest'))<a href="/providers">Browse official provider pages</a> · @endunless<a href="/search?status[]=closed">Closed scholarships</a></p>@endif
         <div class="searchbox" role="search"><x-search :value="$filters['q']??''" maxlength="150"/><x-button type="submit">Search</x-button></div>
     </div>
 </section>
@@ -52,7 +52,7 @@
 </aside></div>
 <dialog id="filters" aria-label="Filter scholarships"></dialog>
 <section class="stack results">
-@if(auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
+@if(! request()->attributes->has('betaGuest') && auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
 <p class="muted">Compare your study profile with published criteria. Only the provider can confirm eligibility.</p>
 <a class="row" href="/search?matches=1"><x-icon name="user-circle"/>Potential matches for my study profile</a>
 @endif

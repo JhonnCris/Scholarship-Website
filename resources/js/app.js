@@ -1,3 +1,28 @@
+const betaNote = document.querySelector('[data-beta-note]');
+const betaTerms = document.getElementById('beta-terms');
+if (betaTerms) {
+    const words = Array.from(betaTerms.options, o => o.value.toLowerCase());
+    for (const field of betaTerms.closest('form').querySelectorAll('[name=q],[name=provider],[name=cycle]')) {
+        const check = () => {
+            let value = field.value.trim().toLowerCase();
+            if (field.name === 'q') value = value.replace(/\s+scholarships?$/u, '');
+            field.setCustomValidity(!value || words.some(word => word.includes(value)) ? '' : 'Use a scholarship name, provider or cycle from the test catalog. Do not enter personal information.');
+        };
+        field.addEventListener('input', check);
+        field.addEventListener('change', check);
+    }
+}
+if (betaNote) {
+    const dismiss = betaNote.querySelector('[data-beta-dismiss]');
+    dismiss.hidden = false;
+    try { betaNote.hidden = sessionStorage.getItem('isko.beta.notice.v1') === 'closed'; } catch {}
+    dismiss.addEventListener('click', () => {
+        betaNote.hidden = true;
+        betaNote.parentElement.querySelector('summary').focus();
+        try { sessionStorage.setItem('isko.beta.notice.v1', 'closed'); } catch {}
+    });
+}
+
 document.addEventListener('click', event => {
     const dismiss = event.target.closest('[data-dismiss]');
     if (dismiss) return dismiss.closest('dialog')?.close();

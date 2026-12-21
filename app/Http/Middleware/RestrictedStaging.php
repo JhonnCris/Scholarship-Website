@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Identity\BetaInvitation;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,9 +26,38 @@ final class RestrictedStaging
             || config('mail.alerts_enabled') || config('mail.default') !== 'array') {
             return response('Staging unavailable.', 503, $headers);
         }
-        if ($request->getUser() !== 'tester' || strlen((string) $request->getPassword()) < 32
-            || ! hash_equals($digest, hash('sha256', (string) $request->getPassword()))) {
+        $secret = (string) $request->getPassword();
+        $owner = $request->getUser() === 'tester' && strlen($secret) >= 32 && hash_equals($digest, hash('sha256', $secret));
+        $guest = $owner ? null : BetaInvitation::resolve((string) $request->getUser(), $secret);
+        if (! $owner && ! $guest) {
             return response('Restricted staging.', 401, $headers + ['WWW-Authenticate' => 'Basic realm="IskoLink private beta"']);
+        }
+        if ($request->is('register')) {
+            return response('Registration is closed during this beta.', 404, $headers);
+        }
+        if ($guest) {
+            $uri = $request->route()?->uri();
+            $allowed = match ($request->method()) {
+                'GET', 'HEAD' => ['/', 'search', 'scholarships/{slug}', 'login', 'saved', 'terms', 'privacy-notice'],
+                'POST' => ['login', 'logout', 'save/{slug}', 'saved/{id}/remove', 'leave/{slug}/{purpose}/{id}'],
+                default => [],
+            };
+            if (! in_array($uri, $allowed, true) || $request->has('matches') || $request->allFiles()
+                || ($request->isMethod('POST') && $uri === 'login' && $request->input('email') !== $guest)) {
+                return response('Unavailable during invitation testing.', 403, $headers);
+            }
+            if ($request->isMethod('POST')) {
+                $fields = match ($uri) {
+                    'login' => ['email', 'password', 'scholarship'],
+                    'saved/{id}/remove' => ['confirm'],
+                    'leave/{slug}/{purpose}/{id}' => ['confirm', 'version', 'host'],
+                    default => [],
+                };
+                if (array_diff($request->keys(), [...$fields, '_token'])) {
+                    return response('Unexpected test fields.', 422, $headers);
+                }
+            }
+            $request->attributes->set('betaGuest', $guest);
         }
         $response = $next($request);
         $response->headers->add($headers);
