@@ -60,10 +60,11 @@ jobs:
         run: APP_ENV=production APP_URL=https://qa.example.test OFFICIAL_CATALOG=false php tests/QA/release.php
       - run: php artisan migrate --seed --no-interaction
       - run: php artisan migrate --no-interaction && php artisan migrate:status
-      - run: vendor/bin/phpunit
-      - run: ISKO_ISOLATED_RACE=1 vendor/bin/phpunit tests/ReviewRaceTest.php
       - run: mkdir -p ../qa/evidence
+      # The browser lifecycle commits the synthetic source and tracker used by the two-connection tests.
       - run: npx playwright test --workers=1
+      - run: vendor/bin/phpunit --display-skipped --fail-on-skipped
+      - run: ISKO_ISOLATED_RACE=1 vendor/bin/phpunit tests/ReviewRaceTest.php --fail-on-skipped
       - run: OFFICIAL_DIRECTORY_ONLY=true npx playwright test directory.spec.js --workers=1
       - name: Build isolated staging image without service credentials
         run: docker build -t iskolink-beta:ci .
