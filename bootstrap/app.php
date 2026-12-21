@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(prepend: [RestrictedStaging::class], append: [SessionVersion::class]);
+        $middleware->web(prepend: [\App\Http\Middleware\ProductionRelease::class, RestrictedStaging::class], append: [SessionVersion::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['invitation', 'password', 'current_password', 'password_confirmation', 'factor', 'token', 'academic_program', 'education_level_id', 'region_id', 'receiving_scholarship', 'year_level', 'other_program', 'study_consent']);

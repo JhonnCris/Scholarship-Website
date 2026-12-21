@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/providers', [ProviderPageController::class, 'index'])->name('providers');
 Route::post('/provider-pages/{key}/visit', [ProviderPageController::class, 'leave'])->middleware('throttle:30,1,provider')->name('provider.leave');
+Route::view('/help', 'help')->name('help');
 Route::view('/terms', 'notice', ['terms' => true])->name('terms');
 Route::view('/privacy-notice', 'notice', ['terms' => false])->name('privacy.notice');
 
@@ -37,6 +38,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware(Student::class)->group(function () {
         Route::view('/email/verify', 'account', ['page' => 'verify'])->name('verification.notice');
         Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+            abort_if($request->user()->hasVerifiedEmail(), 403);
             $request->fulfill();
 
             return redirect()->route('study');

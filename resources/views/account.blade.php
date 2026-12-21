@@ -14,6 +14,8 @@ $mailReady = \App\Identity\MailjetTransport::available();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#142B4A">
+<link rel="icon" href="/graduation-cap.svg" type="image/svg+xml">
 <title>{{ $title }} · IskoLink</title>
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
@@ -41,7 +43,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
 @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
 @if($button)
 @if(in_array($page,['register','forgot']) && !$mailReady)
-<p class="qa-hint">Email is paused. {{ $page==='register'?'You can preview the steps or sign in with a test account.':'Please try again later.' }}</p>
+<p class="qa-hint">Email is paused. {{ $page==='register'?'Registration is temporarily unavailable.':'Please try again later.' }}</p>
 @elseif($page==='register' && app()->environment('staging'))
 <p class="qa-hint">Use a test inbox you control and fictional student details.</p>
 @endif

@@ -107,8 +107,8 @@ return [
             'search_path' => $monster ? null : 'public',
             'timezone' => 'UTC',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslrootcert' => env('DB_SSLROOTCERT'),
             ...($monster ? [
-                'sslrootcert' => env('DB_SSLROOTCERT'),
                 'options' => [PDO::ATTR_EMULATE_PREPARES => true],
             ] : []),
         ],

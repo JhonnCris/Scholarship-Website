@@ -2,6 +2,10 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142B4A">
+<meta name="description" content="Explore Philippine scholarships, check deadlines and review eligibility and official provider links with IskoLink.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/graduation-cap.svg" type="image/svg+xml">
 <title>{{ $active }} · IskoLink</title><link rel="manifest" href="/manifest.webmanifest">
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head><body class="public-site">
@@ -31,5 +35,10 @@
 @endif
 @include('beta-notice')
 {{ $slot }}
+@if(app()->environment('production'))
+<footer class="wrap row" aria-label="Help and policies">
+<a href="/help">Help and support</a><a href="/privacy-notice">Privacy Notice</a><a href="/terms">Terms and Conditions</a>
+</footer>
+@endif
 <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
 </body></html>

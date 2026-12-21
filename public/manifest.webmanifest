@@ -1,1 +1,1 @@
-{"name":"IskoLink","short_name":"IskoLink","start_url":"/","display":"standalone","background_color":"#FFFFFF","theme_color":"#142B4A","icons":[{"src":"/graduation-cap.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"IskoLink","id":"/","scope":"/","lang":"en-PH","description":"Find Philippine scholarship opportunities and check provider requirements.","short_name":"IskoLink","start_url":"/","display":"standalone","background_color":"#FFFFFF","theme_color":"#142B4A","icons":[{"src":"/graduation-cap.svg","sizes":"any","type":"image/svg+xml"}]}

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'release_enabled' => env('ISKOLINK_RELEASE_ENABLED', false) === true,
+    'hosting_notice' => env('ISKOLINK_HOSTING_NOTICE'),
     'erasure_enabled' => env('STUDENT_ERASURE_ENABLED', false),
     'retention_holds' => env('STUDENT_RETENTION_HOLDS', ''),
 

@@ -15,10 +15,11 @@ final class MailjetTransport extends AbstractTransport
 {
     public static function configured(): bool
     {
-        return app()->environment('staging')
-            && config('staging.allow_account_mail') === true
+        return ((app()->environment('production') && config('app.release_enabled') === true
+            && ! config('database.monster_staging') && config('mail.from.address') === 'accounts@iskolink.abrdns.com')
+            || (app()->environment('staging') && config('staging.allow_account_mail') === true
+                && config('staging.mail_recipients') !== []))
             && config('mail.default') === 'array'
-            && config('staging.mail_recipients') !== []
             && filled(config('staging.sender_domain'))
             && str_ends_with(strtolower((string) config('mail.from.address')), '@'.config('staging.sender_domain'))
             && ! in_array(config('staging.sender_domain'), ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'yahoo.com'], true)
@@ -30,7 +31,7 @@ final class MailjetTransport extends AbstractTransport
 
     public static function available(): bool
     {
-        if (app()->environment('staging')) {
+        if (app()->environment('staging', 'production')) {
             return self::configured();
         }
 
@@ -41,7 +42,8 @@ final class MailjetTransport extends AbstractTransport
     public static function permitsRecipient(string $address): bool
     {
         return self::configured() && ! self::placeholder($address)
-            && in_array(strtolower($address), config('staging.mail_recipients'), true);
+            && filter_var($address, FILTER_VALIDATE_EMAIL)
+            && (app()->environment('production') || in_array(strtolower($address), config('staging.mail_recipients'), true));
     }
 
     private static function placeholder(string $address): bool

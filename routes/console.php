@@ -78,9 +78,14 @@ Artisan::command('isko:scan-stored', function (Collection $collector) {
         ->whereRaw('r.id = (SELECT max(newer.id) FROM source_requests newer JOIN source_approvals granted ON granted.request_id = newer.id WHERE newer.source_id = s.id)')->where('r.expires_at', '>', now('UTC')->toIso8601String()))
         ->where(fn ($q) => $q->whereNull('c.next_scan')->orWhere(fn ($q) => $q->where('c.failures', '<', 3)->where('c.next_scan', '<=', now('UTC')->toIso8601String())))
         ->orderByRaw('c.next_scan NULLS FIRST,s.id')->limit(20)->pluck('s.id');
+    $counts = [];
     foreach ($sources as $id) {
-        $collector->replay($id, 'scheduled', null, true);
+        $outcome = $collector->replay($id, 'scheduled', null, true);
+        $counts[$outcome] = ($counts[$outcome] ?? 0) + 1;
     }
+    $this->info('Due sources '.$sources->count().' outcomes '.json_encode($counts, JSON_THROW_ON_ERROR));
+
+    return isset($counts['failed']) ? 1 : 0;
 });
 Schedule::command('isko:scan-stored')->everyMinute()->withoutOverlapping(10);
 
