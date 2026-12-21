@@ -196,14 +196,10 @@ class AccountController extends Controller
 
     public function reset(Request $request): RedirectResponse
     {
-        if (app()->environment('staging')) {
-            if ($request->has('email')) {
-                throw ValidationException::withMessages(['email' => 'Only invitation codes are accepted in this beta.']);
-            }
-
-            return $this->activateInvitation($request);
-        }
         $email = $this->email($request);
+        if (app()->environment('staging') && ! MailjetTransport::permitsRecipient($email)) {
+            throw ValidationException::withMessages(['email' => 'The reset link is invalid or expired.']);
+        }
         $data = $request->validate(['password' => self::PASSWORD, 'token' => 'required|string|max:256']);
         $status = DB::transaction(function () use ($email, $data) {
             User::query()->where('email', $email)->lockForUpdate()->first();

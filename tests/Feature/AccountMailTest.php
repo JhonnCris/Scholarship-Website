@@ -6,7 +6,10 @@ use App\Http\Controllers\AccountController;
 use App\Identity\MailjetTransport;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
@@ -53,6 +56,50 @@ final class AccountMailTest extends TestCase
         }
         self::assertFalse(User::where('email', $email)->exists());
         Http::assertNothingSent();
+    }
+
+    public function test_staging_recovery_redeems_only_an_authorized_recipient_token_and_never_a_signup_code(): void
+    {
+        DB::beginTransaction();
+        try {
+            Http::fake();
+            $email = 'student@demo.example.edu';
+            $user = User::factory()->create(['email' => $email]);
+            DB::table('role_user')->insert(['user_id' => $user->id, 'role_id' => DB::table('roles')->where('name', 'student')->sole()->id]);
+            $token = Password::createToken($user);
+            $password = bin2hex(random_bytes(24));
+            $fields = ['email' => $email, 'token' => $token, 'password' => $password, 'password_confirmation' => $password];
+            $controller = app(AccountController::class);
+            foreach ([['email' => 'unapproved@demo.example.edu'], ['token' => 'invalid']] as $bad) {
+                try {
+                    $controller->reset(\Illuminate\Http\Request::create('/reset-password', 'POST', $bad + $fields));
+                    self::fail('Invalid recovery accepted');
+                } catch (ValidationException $exception) {
+                    self::assertArrayHasKey('email', $exception->errors());
+                }
+            }
+            DB::table('password_reset_tokens')->where('email', $email)->update(['created_at' => now()->subMinutes(61)]);
+            try {
+                $controller->reset(\Illuminate\Http\Request::create('/reset-password', 'POST', $fields));
+                self::fail('Expired recovery accepted');
+            } catch (ValidationException $exception) {
+                self::assertArrayHasKey('email', $exception->errors());
+                self::assertFalse(Hash::check($password, $user->refresh()->password));
+            }
+            $fields['token'] = Password::createToken($user);
+            $request = \Illuminate\Http\Request::create('/reset-password', 'POST', $fields);
+            self::assertTrue($controller->reset($request)->isRedirect(route('login')));
+            self::assertTrue(Hash::check($password, $user->refresh()->password));
+            try {
+                $controller->reset($request);
+                self::fail('Replayed recovery accepted');
+            } catch (ValidationException $exception) {
+                self::assertArrayHasKey('email', $exception->errors());
+            }
+            Http::assertNothingSent();
+        } finally {
+            DB::rollBack();
+        }
     }
 
     public function test_account_messages_use_https_and_preserve_the_signed_link_and_reset_token(): void
