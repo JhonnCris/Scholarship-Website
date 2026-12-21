@@ -2,6 +2,21 @@
 
 // Research notes, never an authorization or a public listing. Stable keys identify provider programs.
 return [
+    'france-dost-2027' => [
+        'provider' => 'DOST-SEI and the Embassy of France in the Philippines',
+        'title' => 'France Excellence–DOST Scholarship',
+        'cycle' => '2027 intake',
+        'url' => 'https://www.philippines.campusfrance.org/the-france-excellence-dost-scholarship',
+        'area' => 'Nationwide',
+        'eligibility' => 'Filipino residents of the Philippines up to age 50. Check Philippine degree completion, academic and health criteria and admission to an eligible on-site French state diploma in the natural sciences. A return-service obligation applies.',
+        'benefits' => 'Includes a DOST living stipend, economy travel, healthcare and capped enrolment support. Other expenses may apply.',
+        'instructions' => 'Check the 2027 timeline and eligible fields on Campus France Philippines. Use only the submission route linked from that notice, once per programme. Return service is twice the funded study period.',
+        'terms' => 'Official notice updated December 18, 2026. Recheck the exact page and programme conditions. The separate form is not a cleared IskoLink destination. Do not collect supporting documents.',
+        'opens' => '2026-12-17',
+        'deadline' => '2027-03-15',
+        'type' => 'Government agency',
+        'level' => 'Graduate',
+    ],
     'europubhealth-2027' => [
         'provider' => 'Europubhealth+ consortium',
         'title' => 'Erasmus Mundus · Public Health',

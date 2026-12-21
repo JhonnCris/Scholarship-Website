@@ -40,11 +40,11 @@ final class OfficialCallsTest extends TestCase
         CatalogFixture::create('not-official');
         $this->get('/')->assertOk()->assertSee('Open now')->assertDontSee('AD ASTRA');
         $this->get('/providers')->assertOk()->assertSee('Davao City eScholar');
-        $this->get('/search')->assertOk()->assertDontSee('NASCENT SAS')->assertDontSee('Public Health')->assertDontSee('LCCK')->assertDontSee('Stipendium Hungaricum')->assertDontSee('SM College Scholarship')->assertDontSee('not-official');
+        $this->get('/search')->assertOk()->assertDontSee('France Excellence–DOST')->assertDontSee('NASCENT SAS')->assertDontSee('Public Health')->assertDontSee('LCCK')->assertDontSee('Stipendium Hungaricum')->assertDontSee('SM College Scholarship')->assertDontSee('not-official');
         $this->get('/scholarships/not-official')->assertNotFound();
         $this->post('/admin/sources/official/sm-college')->assertRedirect();
         $this->asStaff();
-        $this->get('/admin/sources')->assertOk()->assertSee('NASCENT SAS')->assertSee('Public Health')->assertSee('20:00 PHT')->assertSee('LCCK')->assertSee('R52')->assertSee('Fee hold')->assertSee('Stipendium Hungaricum')->assertSee('DCWD College Scholarships')->assertSee('On hold')->assertSee('Closed');
+        $this->get('/admin/sources')->assertOk()->assertSee('France Excellence–DOST')->assertSee('NASCENT SAS')->assertSee('Public Health')->assertSee('20:00 PHT')->assertSee('LCCK')->assertSee('R52')->assertSee('Fee hold')->assertSee('Stipendium Hungaricum')->assertSee('DCWD College Scholarships')->assertSee('On hold')->assertSee('Closed');
         $this->post('/admin/sources/official/dcwd-2027')->assertStatus(409);
         $this->post('/admin/sources/official/lcck')->assertStatus(409);
         foreach (config('research_leads.records') as $id => [$status,$references,$provider,$program,$period,$date,$facts,$hold,$level,$route]) {
