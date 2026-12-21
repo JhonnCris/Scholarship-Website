@@ -57,9 +57,13 @@ $mailReady = \App\Identity\MailjetTransport::available();
 @error('adult')<x-state type="error">Accounts are for people aged 18 or older.</x-state>@enderror
     <div class="name-fields">
         <x-field label="First name" name="first_name" :value="old('first_name')" autocomplete="given-name" maxlength="100" required/>
+@unless(app()->environment('production'))
         <x-field label="Middle name (optional)" name="middle_name" :value="old('middle_name')" autocomplete="additional-name" maxlength="100"/>
+@endunless
         <x-field label="Last name" name="last_name" :value="old('last_name')" autocomplete="family-name" maxlength="100" required/>
+@unless(app()->environment('production'))
         <x-field label="Suffix (optional)" name="suffix" :value="old('suffix')" autocomplete="honorific-suffix" placeholder="Jr., III" maxlength="15"/>
+@endunless
     </div>
 @endif
 @if($page==='reset')<input type="hidden" name="token" value="{{ $token }}">@endif

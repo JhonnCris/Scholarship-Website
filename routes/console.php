@@ -3,6 +3,7 @@
 use App\AlertMail;
 use App\Catalog\Announcements;
 use App\Discovery\Collection;
+use App\Discovery\FeedInbox;
 use App\Identity\PrivacyRecovery;
 use App\Identity\StaffSecurity;
 use App\Models\User;
@@ -88,6 +89,22 @@ Artisan::command('isko:scan-stored', function (Collection $collector) {
     return isset($counts['failed']) ? 1 : 0;
 });
 Schedule::command('isko:scan-stored')->everyMinute()->withoutOverlapping(10);
+
+Artisan::command('isko:feeds', function (FeedInbox $feeds) {
+    $failed = false;
+    foreach (array_keys(FeedInbox::SOURCES) as $key) {
+        try {
+            $count = $feeds->scan($key);
+            $this->line($key.' '.($count === null ? 'skipped' : 'new '.$count));
+        } catch (Throwable $error) {
+            $this->line($key.' failed '.class_basename($error));
+            $failed = true;
+        }
+    }
+
+    return $failed ? 1 : 0;
+});
+Schedule::command('isko:feeds')->hourly()->withoutOverlapping(20);
 
 Artisan::command('privacy:review', function () {
     $counts = PrivacyRecovery::review();

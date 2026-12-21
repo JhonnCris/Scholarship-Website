@@ -18,7 +18,7 @@
 <p>Request deletion, then confirm permanently with your password. We aim to complete approved requests within 30 days, subject to lawful exceptions. Staff may review the request but cannot confirm on your behalf. A documented retention hold pauses erasure for exceptional review. We remove identifying account details. Restricted audit records retain internal IDs. Earlier backups may still identify you until they expire.</p>
 @if(!\App\Identity\StudentErasure::enabled())<p class="notice">Permanent erasure is disabled. You can still request or cancel deletion. Your account remains active.</p>
 @elseif(\App\Identity\StudentErasure::held(auth()->id()))<p role="status">A retention hold requires exceptional review. Erasure is paused.</p>
-@elseif($pending)
+@elseif($pending && (! app()->environment('production') || $reviewed))
 <x-button secondary data-dialog="erase">Permanently erase account</x-button>
 <x-dialog id="erase" title="Permanently erase your account?">
 <form class="stack" method="post">@csrf

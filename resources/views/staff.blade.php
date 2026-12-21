@@ -21,6 +21,9 @@
 </form>
 @else
 <h1>Account activity</h1>
+@if(auth()->user()->hasPermission('manage-sources') && ($pendingFeeds = \App\Discovery\FeedInbox::pending()->count()))
+<p role="status"><a href="/admin/sources">{{ $pendingFeeds }} new scholarship announcements to review</a></p>
+@endif
 @if($alerts->isNotEmpty())
 <section class="panel stack" aria-labelledby="new-reviews">
     <h2 id="new-reviews">New scholarships for review</h2>

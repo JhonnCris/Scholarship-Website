@@ -11,7 +11,7 @@
     <p>Access expires within 14 days of invitation. This does not delete account records or backups. Automatic deletion is off. Contact us below for questions, access, corrections, objections or deletion requests. You may also contact the National Privacy Commission.</p>
 @endif
 @else
-<p class="eyebrow">{{ app()->environment('production') ? 'IskoLink' : 'Restricted review' }} · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
+<p class="eyebrow">{{ app()->environment('production') ? 'IskoLink v1.0' : 'Restricted review' }} · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
             @if($terms)
                 @unless($embedded??false)<h1>Terms and Conditions</h1>@endunless
                 <p>IskoLink helps students find scholarship information. @if(config('discovery.directory_only') || config('discovery.official'))The links lead to real provider websites. Check application dates and eligibility directly with each provider. IskoLink does not accept applications.@else Local examples are fictional and cannot accept applications.@endif</p>

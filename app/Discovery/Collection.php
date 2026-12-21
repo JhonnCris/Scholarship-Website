@@ -162,6 +162,45 @@ final class Collection
         }, 3);
     }
 
+    public function reviewFeed(int $id, string $decision): void
+    {
+        $actor = Auth::user();
+        abort_unless($actor && $actor->hasPermission('manage-sources') && $actor->hasPermission('approve-trust-change')
+            && in_array($decision, ['accept', 'reject', 'delete'], true), 403);
+        DB::transaction(function () use ($id, $decision, $actor) {
+            $snap = FeedInbox::pending()->where('snap.id', $id)->select('snap.*', 'p.registry_key')->lockForUpdate()->first();
+            abort_unless($snap && FeedInbox::pending()->where('snap.id', $id)->exists(), 409);
+            Operations::log('feed_'.$decision, 'source_snapshots', $id);
+            if ($decision !== 'accept') {
+                return;
+            }
+            $entry = json_decode($snap->passage, true, 8, JSON_THROW_ON_ERROR);
+            $feed = FeedInbox::SOURCES[$entry['feed']] ?? null;
+            abort_unless($feed && ! Operations::paused('collection') && ! $entry['risk']
+                && hash_equals($snap->content_hash, hash('sha256', $snap->passage))
+                && $snap->registry_key === 'feed-'.$entry['feed'] && $entry['url'] === $snap->original_url
+                && $this->urls->permits($entry['url'], parse_url($feed[0], PHP_URL_HOST), $entry['url'])
+                && (! $entry['deadline'] || $entry['deadline'] >= now('Asia/Manila')->toDateString()), 409);
+            $source = DB::table('scholarship_sources')->where('id', $snap->source_id)->sole();
+            abort_unless($source->official_url === $snap->original_url, 409);
+            $expiry = now('UTC')->addDays(30);
+            $approval = ['approval' => 'approved', 'valid_until' => $expiry];
+            DB::table('scholarship_providers')->where('id', $source->provider_id)->update($approval);
+            DB::table('scholarship_sources')->where('id', $source->id)->update($approval);
+            $proposal = DB::table('source_requests')->insertGetId(['source_id' => $source->id, 'requested_by' => $actor->id,
+                'reviewed_url' => $source->official_url, 'permission_evidence' => 'Reviewed syndicated excerpt only from '.$feed[0],
+                'method' => 'rss', 'access_mode' => 'replay', 'interval_minutes' => $feed[3], 'adapter_version' => 'rss-v1',
+                'policy_version' => 'registry-v1', 'automatic' => false, 'expires_at' => $expiry]);
+            DB::table('source_approvals')->insert(['request_id' => $proposal, 'approved_by' => $actor->id]);
+            $run = DB::table('source_collection_runs')->insertGetId(['request_id' => $proposal, 'trigger_type' => 'manual']);
+            DB::table('snapshot_receipts')->insert(['run_id' => $run, 'snapshot_id' => $id]);
+            $data = ['identifier' => hash('sha256', $entry['url']), 'cycle' => 'Provider announcement',
+                'name' => $entry['name'], 'description' => $entry['description'], 'deadline' => $entry['deadline']];
+            $outcome = $this->candidate($source, $snap, $data, 'rss-v1');
+            DB::table('source_collection_runs')->where('id', $run)->update(['outcome' => $outcome, 'completed_at' => DB::raw('clock_timestamp()')]);
+        });
+    }
+
     private function candidate(object $source, object $snapshot, array $data, string $adapter): string
     {
         $official = config('discovery.official');

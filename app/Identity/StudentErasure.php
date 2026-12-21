@@ -13,7 +13,11 @@ final class StudentErasure
 {
     public static function enabled(): bool
     {
-        // No production gate is open. Limit the exercise to the synthetic databases.
+        if (app()->environment('production')) {
+            return config('app.release_enabled') === true && config('app.erasure_enabled') === true
+                && ! config('database.monster_staging') && config('database.default') === 'pgsql';
+        }
+
         return config('app.erasure_enabled') === true && app()->environment('testing')
             && in_array(DB::connection()->getDatabaseName(), ['iskolink_test', 'iskolink_erasure'], true);
     }
@@ -42,6 +46,10 @@ final class StudentErasure
             abort_if(self::held($id), 409, 'An exceptional retention hold applies.');
             $pending = DB::table('account_deletion_requests')->where(['id' => $request, 'user_id' => $id])->lockForUpdate()->first();
             abort_unless($pending && ! DB::table('deletion_outcomes')->where('request_id', $request)->exists(), 409);
+            if (app()->environment('production')) {
+                abort_unless(DB::table('audit_logs')->where(['entity_type' => 'account_deletion_requests',
+                    'entity_id' => $request, 'action' => 'reviewed'])->where('actor_id', '<>', $id)->exists(), 409);
+            }
             $roles = DB::table('role_user')->join('roles', 'roles.id', '=', 'role_id')->where('user_id', $id)->lockForUpdate()->pluck('name')->all();
             abort_unless($roles === ['student'] && ! DB::table('staff_factors')->where('user_id', $id)->exists()
                 && ! DB::table('staff_invitations')->where('email', $target->email)->exists(), 409);

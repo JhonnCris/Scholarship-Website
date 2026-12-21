@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Discovery\InitialCatalog;
 use App\Identity\MailjetTransport;
+use App\Identity\StudentErasure;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -22,7 +23,12 @@ final class ReleaseAccountTest extends TestCase
             'staging.sender_domain' => 'iskolink.abrdns.com', 'mail.from.address' => 'accounts@iskolink.abrdns.com',
             'mail.mailers.mailjet.key' => 'fixture', 'mail.mailers.mailjet.secret' => 'fixture']);
         self::assertFalse(MailjetTransport::configured());
+        config(['app.erasure_enabled' => true]);
+        self::assertFalse(StudentErasure::enabled());
         config(['database.monster_staging' => false]);
+        self::assertTrue(StudentErasure::enabled());
+        config(['app.erasure_enabled' => false]);
+        self::assertFalse(StudentErasure::enabled());
         self::assertTrue(MailjetTransport::configured());
         config(['discovery.catalog_approved' => false]);
         self::assertFalse(InitialCatalog::enabled());

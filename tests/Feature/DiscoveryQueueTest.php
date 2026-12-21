@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Discovery\Collection;
+use App\Discovery\FeedInbox;
+use App\Discovery\InitialCatalog;
 use App\Discovery\PublicTransport;
 use App\Discovery\ReviewAlerts;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\CatalogFixture;
 use Tests\TestCase;
@@ -14,6 +17,48 @@ use Tests\TestCase;
 final class DiscoveryQueueTest extends TestCase
 {
     use DatabaseTransactions;
+
+    public function test_public_syndication_is_private_until_staff_review(): void
+    {
+        config(['discovery.official' => true, 'discovery.directory_only' => false, 'discovery.collection_enabled' => true]);
+        $student = User::factory()->create();
+        $admin = User::factory()->create();
+        foreach (['administrator' => $admin, 'student' => $student] as $role => $user) {
+            DB::table('role_user')->insert(['user_id' => $user->id, 'role_id' => DB::table('roles')->where('name', $role)->sole()->id]);
+        }
+        $body = '<rss><channel>';
+        foreach (['Deadline: March 5, 2031', 'Deadline: April 3, 2001', 'Pay PHP 500', 'Other example'] as $n => $description) {
+            $body .= "<item><title>Applications open for Sample Scholarship $n</title><link>https://www.addu.edu.ph/grant-$n/</link><description>$description</description></item>";
+        }
+        $body .= '<item><title>Scholarship applications</title><link>https://untrusted.example.test/</link></item><item><title>Concert</title></item></channel></rss>';
+        $transport = $this->mock(PublicTransport::class);
+        $transport->shouldReceive('get')->twice()->with(FeedInbox::SOURCES['addu'][0], FeedInbox::SOURCES['addu'][0])
+            ->andReturn(['status' => 200, 'body' => $body]);
+        $feeds = app(FeedInbox::class);
+        self::assertSame(4, $feeds->scan('addu'));
+        self::assertNull($feeds->scan('addu'));
+        Cache::store('database')->forget('syndication:addu');
+        self::assertSame(0, $feeds->scan('addu'));
+        $ids = FeedInbox::pending()->orderBy('snap.id')->pluck('snap.id');
+        self::assertCount(4, $ids);
+        $this->get('/search')->assertDontSee('Sample Scholarship');
+        $this->actingAs($student)->post('/admin/sources/feed/'.$ids[0], ['confirm' => 1, 'decision' => 'accept'])->assertForbidden();
+        $this->actingAs($admin)->withSession(['staff_id' => $admin->id, 'staff_verified_at' => time()]);
+        $this->get('/admin')->assertOk()->assertSee('new scholarship announcements');
+        $this->get('/admin/sources')->assertOk()->assertSee('Import blocked')->assertSee('2031-03-05');
+        foreach ([1, 2] as $index) {
+            $this->post('/admin/sources/feed/'.$ids[$index], ['confirm' => 1, 'decision' => 'accept'])->assertStatus(409);
+        }
+        foreach (['accept', 'delete', 'reject', 'reject'] as $index => $action) {
+            $this->post('/admin/sources/feed/'.$ids[$index], ['confirm' => 1, 'decision' => $action])->assertRedirect('/admin/sources');
+        }
+        self::assertSame(0, FeedInbox::pending()->count());
+        $this->post('/admin/sources/feed/'.$ids[0], ['confirm' => 1, 'decision' => 'accept'])->assertStatus(409);
+        self::assertTrue(InitialCatalog::collected($ids[0]));
+        $revision = DB::table('scholarship_revisions')->where('snapshot_id', $ids[0])->sole();
+        $this->assertDatabaseMissing('publication_state', ['scholarship_id' => $revision->scholarship_id]);
+        $this->get('/admin/reviews/'.$revision->id)->assertOk();
+    }
 
     public function test_authorized_scheduled_feed_notifies_only_staff_once_and_waits_for_approval(): void
     {

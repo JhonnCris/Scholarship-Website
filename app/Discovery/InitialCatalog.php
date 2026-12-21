@@ -90,7 +90,13 @@ final class InitialCatalog
 
     public static function fetch(Builder $q): Builder
     {
-        return $q->where('req.access_mode', 'fetch')->whereIn('req.method', ['html', 'rss', 'structured'])
+        return $q->where(fn ($access) => $access->where('req.access_mode', 'fetch')
+            ->orWhere(fn ($feed) => $feed->where('req.access_mode', 'replay')->where('req.method', 'rss')
+                ->where('run.trigger_type', 'manual')
+                ->whereExists(fn ($a) => $a->from('audit_logs as consent')->where('consent.action', 'feed_accept')
+                    ->where('consent.entity_type', 'source_snapshots')->whereColumn('consent.entity_id', 'receipt.snapshot_id')
+                    ->whereColumn('consent.actor_id', 'authz.approved_by'))))
+            ->whereIn('req.method', ['html', 'rss', 'structured'])
             ->whereRaw("req.adapter_version=req.method||'-v1'");
     }
 

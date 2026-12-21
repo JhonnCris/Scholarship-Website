@@ -1,6 +1,27 @@
 <p>Original research is retained below. Check current listing decisions in the <a href="/admin/reviews">verification queue</a>. Collection access does not authorize publication.</p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
+@foreach(\App\Discovery\FeedInbox::pending()->orderByDesc('snap.id')->limit(20)->get(['snap.id','snap.passage','p.name']) as $lead)
+@php
+    $entry = json_decode($lead->passage, true);
+    $expired = $entry['deadline'] && $entry['deadline'] < now('Asia/Manila')->toDateString();
+@endphp
+<article class="panel stack">
+    <h2>{{ $entry['name'] }}</h2>
+    <p>{{ $lead->name }} · {{ $entry['url'] }}</p>
+    <p>{{ $entry['description'] }}</p>
+    <p>Reported deadline {{ $entry['deadline'] ?? 'unknown' }}. Verify the provider and terms before review.</p>
+    @if($entry['risk'] || $expired)<p role="alert">{{ $expired ? 'Expired' : 'Suspicious request detected' }}. Import blocked.</p>@endif
+    @if(auth()->user()->hasPermission('approve-trust-change'))
+    <form method="post" action="/admin/sources/feed/{{ $lead->id }}" class="stack">@csrf
+        <label><input type="checkbox" name="confirm" value="1" required> I checked the source and confirm this decision. Deleting removes the lead from review and retains the audit record.</label>
+        @unless($entry['risk'] || $expired)<x-button type="submit" name="decision" value="accept">Send to verification</x-button>@endunless
+        <x-button type="submit" name="decision" value="reject" secondary>Reject</x-button>
+        <x-button type="submit" name="decision" value="delete" secondary>Delete from queue</x-button>
+    </form>
+    @endif
+</article>
+@endforeach
 @php
     $eligible=\App\Discovery\OfficialCalls::eligible();
 @endphp

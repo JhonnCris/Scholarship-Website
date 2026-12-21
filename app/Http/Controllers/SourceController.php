@@ -48,6 +48,14 @@ final class SourceController extends Controller
         return redirect()->route('activity')->with('status', $collector->replay($id, 'manual', $citation, $request->boolean('fetch')));
     }
 
+    public function feed(Request $request, int $id, Collection $collector)
+    {
+        $data = $request->validate(['decision' => 'required|in:accept,reject,delete', 'confirm' => 'accepted']);
+        $collector->reviewFeed($id, $data['decision']);
+
+        return redirect()->route('sources')->with('status', 'Discovery decision recorded.');
+    }
+
     public function index(Request $request)
     {
         abort_unless($request->user()->hasPermission('manage-sources'), 403);

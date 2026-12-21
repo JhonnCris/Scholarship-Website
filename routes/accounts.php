@@ -105,6 +105,7 @@ Route::middleware(['auth', PrivilegedSession::class])->controller(SourceControll
     Route::get('/admin/collection', 'activity')->name('activity');
     Route::post('/admin/collection/{id}', 'replay')->whereNumber('id')->middleware('throttle:5,1,replay')->name('replay');
     Route::get('/admin/sources', 'index')->name('sources');
+    Route::post('/admin/sources/feed/{id}', 'feed')->whereNumber('id')->middleware('throttle:20,1,feed');
     Route::post('/admin/sources/official/{key}', 'official')->middleware('throttle:15,1,official')->name('sources.official');
     Route::post('/admin/sources', 'change')->middleware('throttle:20,1,sources');
 });

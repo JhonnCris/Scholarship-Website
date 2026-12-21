@@ -47,9 +47,9 @@ class AccountController extends Controller
         $email = $this->email($request);
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
-            'middle_name' => ['nullable', 'string', 'max:100'],
+            'middle_name' => [app()->environment('production') ? 'exclude' : 'nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'suffix' => ['nullable', 'string', 'max:15'],
+            'suffix' => [app()->environment('production') ? 'exclude' : 'nullable', 'string', 'max:15'],
             'password' => self::PASSWORD,
             'terms' => 'accepted',
         ]);
