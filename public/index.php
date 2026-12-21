@@ -3,6 +3,11 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
+$expected = getenv('ISKO_PRIVATE_CHECK');
+if (!is_string($expected) || strlen($expected) < 48 || !hash_equals($expected, $_SERVER['HTTP_X_ISKO_CHECK'] ?? '')) {
+    http_response_code(404);
+    exit;
+}
 define('LARAVEL_START', microtime(true));
 
 // Determine if the application is in maintenance mode...
