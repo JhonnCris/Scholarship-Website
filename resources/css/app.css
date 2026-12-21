@@ -811,6 +811,7 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .desk .folds>details{padding:0 var(--pad);gap:10px}
 .desk .folds>details[open]{padding-bottom:22px}
 .desk .folds>details>summary{display:flex;align-items:center;gap:12px;padding:17px var(--pad);margin:0 calc(-1 * var(--pad));font-size:15px;list-style:none;border-radius:12px}
+.desk .folds>details.research>summary{padding-right:calc(3 * var(--pad))}
 .desk .folds>details>summary::-webkit-details-marker{display:none}
 .desk .folds>details>summary:after{content:"";width:8px;height:8px;flex:none;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0 auto}
 .desk .folds>details>summary:has(.tag):after{margin-left:6px}
