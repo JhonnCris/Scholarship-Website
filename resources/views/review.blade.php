@@ -5,7 +5,8 @@
 @if(session('decision'))<dialog id="inbox" aria-labelledby="result"><div class="dialog-heading success"><x-icon name="check"/><h2 id="result">Decision recorded</h2></div><p>{{ ucfirst(session('decision')) }}</p><form method="dialog" class="dialog-actions"><x-button type="submit" autofocus>Done</x-button></form></dialog>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
 <article class="panel stack"><h2>Source evidence</h2>
-<p>{{ $item->original_url }} · {{ $item->observed_at }}</p><blockquote>{{ $item->passage }}</blockquote>
+<p>{{ $item->original_url }} · {{ $item->observed_at }}</p>
+<x-admin-evidence :passage="$item->passage"/>
 <p>Provider {{ $item->provider_status }} · Source {{ $item->source_status }}</p>
 @foreach(['description','eligibility','benefits','instructions'] as $field)<h3>{{ ucfirst($field) }}</h3><p>{{ $item->$field??'Unknown' }}</p>@endforeach
 @if(config('discovery.official'))

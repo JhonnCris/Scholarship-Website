@@ -14,7 +14,7 @@
     <h2><a href="{{ route('review',$item->id) }}">{{ $item->title }}</a></h2>
     <p>{{ $item->name }} · {{ $review['cycle']->cycle }} · Revision {{ $item->revision_number }}</p>
     <p>{{ $item->original_url }} · {{ $item->observed_at }}</p>
-    <blockquote>{{ $item->passage }}</blockquote>
+    <x-admin-evidence :passage="$item->passage"/>
     @foreach(['summary','description','eligibility','benefits','instructions'] as $field)<p>{{ ucfirst($field) }} · {{ $item->$field??'Unknown' }}</p>@endforeach
     <p>Opens {{ $item->opens_on??'Unknown' }} · Deadline {{ $item->deadline_at??$item->deadline_date??'Unknown' }}</p>
     @foreach($review['links'] as $link)<p>{{ $link->purpose }} · {{ $link->health }} · {{ $link->original_url }}</p>@endforeach

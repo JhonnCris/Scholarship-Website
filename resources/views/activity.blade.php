@@ -7,7 +7,7 @@
 <article class="panel stack"><h2>{{ ucfirst($item->outcome??'processing') }}</h2>
 <p>{{ $item->reviewed_url }}</p><p>{{ $item->method }} · {{ $item->trigger_type }} · {{ $item->started_at }}</p>
 @if($item->passage)<details><summary>Inspect stored evidence</summary>
-<p>{{ Str::limit($item->passage,8000) }}</p></details>@endif
+<x-admin-evidence :passage="Str::limit($item->passage,8000)"/></details>@endif
 @if($item->diagnostic)<p>{{ $item->diagnostic }}</p>@endif</article>
 @empty<p>No runs recorded.</p>@endforelse
 @if($items->previousPageUrl())<a href="{{ $items->previousPageUrl() }}">Previous</a>@endif

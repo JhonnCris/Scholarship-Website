@@ -702,6 +702,11 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .event-row span{font-size:12px;font-variant-numeric:tabular-nums}
 .admin-ui main :is(p,h2)>a{font:inherit;text-decoration:underline;text-underline-offset:3px}
 .admin-ui .review-row h2{width:100%;font-size:17px}
+.admin-ui .evidence-fields,.admin-ui blockquote{margin:0;width:100%;padding:16px;background:var(--canvas);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-ui .evidence-fields{white-space:normal}
+.admin-ui .evidence-fields>div+div{border-top:var(--line);padding-top:12px;margin-top:12px}
+.admin-ui .evidence-fields dt{font-weight:600;color:var(--navy)}
+.admin-ui .evidence-fields dd{margin:4px 0 0;white-space:pre-wrap}
 .admin-ui .review-row h2>a{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none}
 .admin-ui .review-row h2>a:hover{text-decoration:underline}
 .admin-ui .program summary span{font-size:16px}
