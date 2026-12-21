@@ -90,6 +90,9 @@ final class FeedInbox
         $host = parse_url(self::SOURCES[$key][0], PHP_URL_HOST);
         $entries = [];
         foreach ($items as $item) {
+            if (! $item instanceof \DOMElement) {
+                throw new \UnexpectedValueException;
+            }
             $value = static fn ($field) => trim($item->getElementsByTagName($field)->item(0)?->textContent ?? '');
             $clean = static fn ($text) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
             $title = $clean($value('title'));

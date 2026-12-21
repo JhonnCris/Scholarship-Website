@@ -165,7 +165,7 @@ final class Collection
     public function reviewFeed(int $id, string $decision): void
     {
         $actor = Auth::user();
-        abort_unless($actor && $actor->hasPermission('manage-sources') && $actor->hasPermission('approve-trust-change')
+        abort_unless($actor instanceof User && $actor->hasPermission('manage-sources') && $actor->hasPermission('approve-trust-change')
             && in_array($decision, ['accept', 'reject', 'delete'], true), 403);
         DB::transaction(function () use ($id, $decision, $actor) {
             $snap = FeedInbox::pending()->where('snap.id', $id)->select('snap.*', 'p.registry_key')->lockForUpdate()->first();
