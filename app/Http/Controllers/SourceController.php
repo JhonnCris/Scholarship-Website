@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Catalog\Announcements;
 use App\Discovery\Collection;
+use App\Discovery\OfficialCalls;
 use App\Models\User;
 use App\Trust\ExactDestination;
 use App\Trust\IndependentApproval;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +22,7 @@ final class SourceController extends Controller
         abort_unless($request->user()->hasPermission('run-discovery'), 403);
         $items = DB::table('source_collection_runs as run')->join('source_requests as r', 'r.id', '=', 'run.request_id')
             ->leftJoin('snapshot_receipts as rec', 'rec.run_id', '=', 'run.id')->leftJoin('source_snapshots as snap', 'snap.id', '=', 'rec.snapshot_id')
-            ->when(config('discovery.directory_only'), fn ($q) => $q->where('r.reviewed_url', 'not like', 'https://%.example.test/%'))
+            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->where('r.reviewed_url', 'not like', 'https://%.example.test/%'))
             ->orderByDesc('run.id')->simplePaginate(20, ['run.*', 'r.reviewed_url', 'r.method', 'snap.passage']);
 
         return response()->view('activity', compact('items'))->header('Cache-Control', 'private, no-store');
@@ -29,7 +31,7 @@ final class SourceController extends Controller
     public function replay(Request $request, int $id, Collection $collector)
     {
         abort_unless($request->user()->hasPermission('run-discovery'), 403);
-        abort_if(config('discovery.directory_only'), 404);
+        abort_if(config('discovery.directory_only') || config('discovery.official'), 404);
         abort_if($request->allFiles(), 422);
         $data = $request->validate(['confirm' => 'accepted', 'document' => 'prohibited', 'url' => 'prohibited', 'original_url' => 'prohibited', 'file' => 'prohibited', 'fetch' => 'sometimes|boolean',
             'proposal' => 'required_with:page,evidence,transcription|integer|min:1',
@@ -43,14 +45,41 @@ final class SourceController extends Controller
     public function index(Request $request)
     {
         abort_unless($request->user()->hasPermission('manage-sources'), 403);
-        $providers = DB::table('scholarship_providers')->when(config('discovery.directory_only'), fn ($q) => $q->where('name', 'not like', 'DEMO · %'))->where('approval', 'approved')->where('valid_until', '>', now('UTC')->toIso8601String())->pluck('name', 'id');
+        $providers = DB::table('scholarship_providers')->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->where('name', 'not like', 'DEMO · %'))->where('approval', 'approved')->where('valid_until', '>', now('UTC')->toIso8601String())->pluck('name', 'id');
         $items = DB::table('scholarship_sources as s')->join('scholarship_providers as p', 'p.id', '=', 's.provider_id')
             ->leftJoin('source_requests as r', fn ($j) => $j->on('r.source_id', '=', 's.id')->whereRaw('r.id=(select max(id) from source_requests where source_id=s.id)'))
             ->leftJoin('source_approvals as a', 'a.request_id', '=', 'r.id')
-            ->when(config('discovery.directory_only'), fn ($q) => $q->where('p.name', 'not like', 'DEMO · %'))
-            ->orderByDesc('s.id')->simplePaginate(15, ['s.id', 's.official_url', 's.approval', 'p.name', 'p.approval as provider_status', 'r.id as proposal', 'r.requested_by', 'r.permission_evidence', 'r.expires_at', 'r.automatic', 'r.method', 'r.access_mode', 'r.interval_minutes', 'a.approved_at']);
+            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->where('p.name', 'not like', 'DEMO · %'))
+            ->when(config('discovery.official'), fn ($q) => $q->whereIn('s.official_url', array_column(OfficialCalls::eligible(), 'url')))
+            ->orderByDesc('s.id')->simplePaginate(15, ['s.id', 'p.registry_key', 's.official_url', 's.approval', 'p.name', 'p.approval as provider_status', 'r.id as proposal', 'r.requested_by', 'r.permission_evidence', 'r.expires_at', 'r.automatic', 'r.method', 'r.access_mode', 'r.interval_minutes', 'a.approved_at']);
 
         return response()->view('sources', compact('providers', 'items'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function official(Request $request, string $key, Collection $collector)
+    {
+        abort_unless(config('discovery.official') && ! config('discovery.directory_only'), 404);
+        $actor = $request->user();
+        abort_unless($actor->hasPermission('manage-sources') && $actor->hasPermission('run-discovery'), 403);
+        $call = OfficialCalls::eligible()[$key] ?? null;
+        abort_unless($call && $request->input('version') === OfficialCalls::version($call), 409);
+        $data = $request->validate(['action' => 'required|in:propose,submit', 'confirm' => 'accepted',
+            'evidence' => 'required|string|min:25|max:2500', 'proposal' => 'required_if:action,submit|integer',
+            'expires' => 'required_if:action,propose|date_format:Y-m-d|after:today', 'permission' => 'required_if:action,propose|accepted_if:action,propose']);
+        if ($data['action'] === 'propose') {
+            $expires = Carbon::parse($data['expires'], 'Asia/Manila')->startOfDay()->utc()->min(now('UTC')->addDays(30));
+            abort_unless($expires->isFuture(), 422);
+            OfficialCalls::propose($key, $call, $actor->id, $data['evidence'], $expires->toIso8601String());
+
+            return redirect()->route('sources')->with('status', 'Awaiting independent source approval.');
+        }
+        $grant = DB::table('source_requests as req')->join('scholarship_sources as src', 'src.id', '=', 'req.source_id')
+            ->join('scholarship_providers as p', 'p.id', '=', 'src.provider_id')
+            ->where('p.registry_key', 'official-'.$key)->where('src.official_url', $call['url'])->where('req.id', $data['proposal'])->first(['req.*']);
+        abort_unless($grant && str_starts_with($grant->permission_evidence, OfficialCalls::version($call)."\n"), 409);
+        $result = $collector->replay($grant->source_id, 'manual', OfficialCalls::citation($key, $call, $grant->id, $data['evidence']));
+
+        return redirect()->route('sources')->with('status', 'Evidence processing result · '.$result);
     }
 
     public function change(Request $request, ExactDestination $urls, IndependentApproval $approval, Announcements $events)
@@ -65,6 +94,8 @@ final class SourceController extends Controller
             'automatic' => 'prohibited', 'proposal' => 'required_if:action,approve|integer|min:1']);
         DB::transaction(function () use ($data, $actor, $urls, $approval, $events) {
             $a = $data['action'];
+            $official = config('discovery.official');
+            abort_if($official && ! in_array($a, ['approve', 'suspend', 'provider'], true), 403);
             $now = now('UTC')->toIso8601String();
             if ($a === 'register') {
                 $url = $data['url'];
@@ -79,6 +110,10 @@ final class SourceController extends Controller
             $source = DB::table('scholarship_sources')->where('id', $data['id'])->lockForUpdate()->first();
             abort_unless($source, 404);
             $provider = DB::table('scholarship_providers')->where('id', $source->provider_id)->lockForUpdate()->first();
+            if ($official) {
+                $call = OfficialCalls::eligible()[substr($provider->registry_key, 9)] ?? null;
+                abort_unless(str_starts_with($provider->registry_key, 'official-') && $call && $call['url'] === $source->official_url, 409);
+            }
             if (in_array($a, ['suspend', 'provider'], true)) {
                 $wide = $a === 'provider';
                 abort_if(($wide ? $provider : $source)->approval === 'revoked', 409);
@@ -96,7 +131,11 @@ final class SourceController extends Controller
 
                 return;
             }
-            abort_unless($source->approval !== 'revoked' && $provider->approval === 'approved' && $provider->valid_until && now()->lt($provider->valid_until), 409);
+            if ($official) {
+                abort_unless(in_array($provider->approval, ['pending', 'approved'], true) && in_array($source->approval, ['pending', 'approved'], true), 409);
+            } else {
+                abort_unless($source->approval !== 'revoked' && $provider->approval === 'approved' && $provider->valid_until && now()->lt($provider->valid_until), 409);
+            }
             if ($a === 'request') {
                 abort_if($data['method'] === 'transcription' && ($data['access_mode'] ?? 'replay') !== 'replay', 422);
                 DB::table('source_requests')->insert(['source_id' => $source->id, 'requested_by' => $actor->id, 'reviewed_url' => $source->official_url,
@@ -113,6 +152,10 @@ final class SourceController extends Controller
             abort_unless($approval->eligible($requester, $actor, $proposal->policy_version, self::POLICY) && $requester->hasPermission('manage-sources'), 403);
             abort_if(DB::table('trust_restrictions')->where('source_id', $source->id)->where('occurred_at', '>=', $proposal->requested_at)->exists() ||
                 DB::table('source_approvals')->where('request_id', $proposal->id)->exists(), 409);
+            if ($official) {
+                abort_unless($proposal->method === 'transcription' && str_starts_with($proposal->permission_evidence, OfficialCalls::version($call)."\n"), 409);
+                DB::table('scholarship_providers')->where('id', $provider->id)->update(['approval' => 'approved', 'valid_until' => $proposal->expires_at]);
+            }
             DB::table('source_approvals')->insert(['request_id' => $proposal->id, 'approved_by' => $actor->id]);
             DB::table('scan_schedule')->where('source_id', $source->id)->where('failures', '>=', 3)->update(['failures' => 0]);
             DB::table('scholarship_sources')->where('id', $source->id)->update(['approval' => 'approved', 'valid_until' => $proposal->expires_at]);

@@ -12,7 +12,7 @@ final class InboxController extends Controller
     private function notices(Request $request)
     {
         $query = DB::table('notifications as n')->where('n.user_id', $request->user()->id)->whereNotIn('n.type', ['activity', 'deadline']);
-        if (config('discovery.directory_only')) {
+        if (config('discovery.directory_only') || config('discovery.official')) {
             $query->whereNotExists(fn ($q) => $q->from('notification_targets as target')
                 ->join('scholarships as s', 's.id', '=', 'target.scholarship_id')
                 ->join('scholarship_programs as g', 'g.id', '=', 's.program_id')
@@ -39,7 +39,9 @@ final class InboxController extends Controller
             ->orderByDesc('n.created_at')->orderByDesc('n.id')
             ->simplePaginate(15, ['n.id', 'n.deduplication_key', 'n.type', 'n.created_at', 'n.read_at', 'entry.title', 'entry.slug', 'entry.id as scholarship_id'])->appends(['category' => $filter]);
 
-        return response()->view('inbox', compact('items', 'count', 'types', 'filter'))->header('Cache-Control', 'private, no-store');
+        $reminders = app(PlannerController::class)->reminders($request->user()->id, $catalog);
+
+        return response()->view('inbox', compact('reminders', 'items', 'count', 'types', 'filter'))->header('Cache-Control', 'private, no-store');
     }
 
     public function mark(Request $request)

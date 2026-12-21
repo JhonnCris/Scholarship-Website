@@ -9,7 +9,7 @@
             <div class="row spread">
                 <span class="listing-type"><x-provider-icon :type="$page['type']" size="20"/>{{ $page['type'] }}</span>
                 @if($personal)
-                    <form method="post" action="{{ route('provider.bookmark',$key) }}">@csrf
+                    <form data-inline method="post" action="{{ route('provider.bookmark',$key) }}">@csrf
                         @if($library)<input type="hidden" name="library" value="1">@endif
                         @if(!empty($filters['q']))<input type="hidden" name="q" value="{{ $filters['q'] }}">@endif
                         @foreach($filters['type']??[] as $id)<input type="hidden" name="type[]" value="{{ $id }}">@endforeach
@@ -21,6 +21,12 @@
             <p class="muted">{{ $page['provider'] }}</p>
             <footer>
                 <span>{{ $host }}</span>
+                @if($personal)
+                @php($followed=in_array($key,$following,true))
+                <form method="post" data-inline action="{{ route('provider.bookmark',$key) }}">@csrf
+                @if($library)<input type="hidden" name="library" value="1">@endif
+                <x-button secondary name="action" :value="$followed?'unfollow':'follow'" type="submit">{{ $followed?'Unfollow':'Follow provider' }}</x-button>
+                </form>@endif
                 @unless($paused)
                     <x-button :data-dialog="'visit-'.$key">Visit official page <x-icon name="arrow-square-out" size="16"/></x-button>
                     <x-dialog :id="'visit-'.$key" title="Leaving IskoLink">

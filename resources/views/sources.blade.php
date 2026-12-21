@@ -2,6 +2,8 @@
 <h1>Trusted sources</h1><a href="/admin/collection">Collection activity</a>
 @if(config('discovery.directory_only'))
 <p>Explore links to official provider websites. These links do not grant collection rights. Collection and replay are disabled.</p>
+@elseif(config('discovery.official'))
+@include('official-sources')
 @else
 <p>Only authorized URLs may be collected. Publication requires staff review.</p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif

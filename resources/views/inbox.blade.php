@@ -3,6 +3,9 @@
     <h1>Notifications</h1>
     <p class="inbox-count" role="status"><span data-total>{{ $count }}</span> unread · Notifications persist across sessions.</p>
 
+    @foreach($reminders as $reminder)
+        <article class="panel"><h2>Deadline approaching</h2><p>{{ $reminder->title }} · {{ $reminder->deadline }} @if($reminder->private) · Personal entry @endif</p><a href="/tracker?record={{ $reminder->key }}#entry-{{ $reminder->key }}">Review application</a></article>
+    @endforeach
     @forelse($items as $notice)
         @php
             $kind = $types[$notice->type] ?? 'Notification';

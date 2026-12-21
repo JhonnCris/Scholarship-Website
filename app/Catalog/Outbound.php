@@ -15,28 +15,39 @@ final class Outbound
 
     public function approved(object $listing, string $purpose): ?object
     {
-        if ($purpose === 'contact') {
-            return $this->providerEmail($listing);
-        }
+        return $this->links($listing)[$purpose] ?? null;
+    }
+
+    /** One fresh authorization snapshot per render or exit. Never reuse it across requests. */
+    public function links(object $listing): array
+    {
         if (Operations::paused('outbound')) {
-            return null;
-        }
-        if ($purpose === 'application' && $listing->availability !== 'open') {
-            return null;
+            return [];
         }
         $now = now('UTC');
-        $row = DB::table('scholarship_links as l')
+        $rows = DB::table('scholarship_links as l')
             ->join('approved_application_destinations as a', 'a.link_id', '=', 'l.id')
-            ->where('l.revision_id', $listing->revision_id)->where('l.purpose', $purpose)
+            ->where('l.revision_id', $listing->revision_id)->whereIn('l.purpose', ['source', 'application'])
             ->where('l.health', 'operational')->whereNull('a.revoked_at')
             ->where('a.approved_at', '<=', $now)->where('a.expires_at', '>', $now)
             ->where('l.valid_until', '>', $now)->whereNotNull('l.checked_at')
-            ->whereColumn('l.original_url', 'a.exact_url')->whereColumn('l.final_url', 'a.exact_url')->first();
-        if (! $row) {
-            return null;
+            ->whereColumn('l.original_url', 'a.exact_url')->whereColumn('l.final_url', 'a.exact_url')->get();
+        $links = [];
+        foreach ($rows as $row) {
+            if ($row->purpose === 'application' && $listing->availability !== 'open') {
+                continue;
+            }
+            $links[$row->purpose] = $this->verifiedLink($listing, $row, $now->toDateTimeImmutable());
         }
+        $links['contact'] = $this->providerEmail($listing, $links['source'] ?? null);
+
+        return array_filter($links);
+    }
+
+    private function verifiedLink(object $listing, object $row, DateTimeImmutable $now): ?object
+    {
         $near = $listing->deadline && $listing->deadline <= now('Asia/Manila')->addDays(7)->toDateString();
-        if (! $this->window->current($now->toDateTimeImmutable(), new DateTimeImmutable($listing->checked_at),
+        if (! $this->window->current($now, new DateTimeImmutable($listing->checked_at),
             new DateTimeImmutable($row->checked_at), new DateTimeImmutable($row->valid_until), $near)) {
             return null;
         }
@@ -48,7 +59,7 @@ final class Outbound
         return (object) ['id' => $row->id, 'host' => $host, 'url' => $row->final_url, 'version' => hash('sha256', json_encode([$row->final_url, $row->approved_at], JSON_THROW_ON_ERROR)), 'checked' => $row->checked_at];
     }
 
-    private function providerEmail(object $listing): ?object
+    private function providerEmail(object $listing, ?object $source): ?object
     {
         // A reviewed instruction must agree with the original, currently approved source.
         if ($listing->method !== 'human' || ! $listing->instructions) {
@@ -59,7 +70,6 @@ final class Outbound
             return null;
         }
         $email = $matches[1][0];
-        $source = $this->approved($listing, 'source');
         if (! $source || ! filter_var($email, FILTER_VALIDATE_EMAIL)
             || strtolower(substr(strrchr($email, '@'), 1)) !== preg_replace('/^www\./', '', $source->host)) {
             return null;

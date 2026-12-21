@@ -12,18 +12,23 @@ final class ProviderPageController extends Controller
 {
     public function index(Request $request, Catalog $catalog)
     {
-        abort_unless(config('discovery.directory_only'), 404);
+        abort_unless((config('discovery.directory_only') || config('discovery.official')), 404);
         $home = $request->routeIs('home');
-        $library = $request->routeIs('saved');
-        $filters = $catalog->validate($request->only('type', 'q'));
+        $library = $request->routeIs('saved', 'providers.saved');
+        $input = $request->only('type', 'q');
+        if (($input['type'] ?? null) === [null] || ($input['type'] ?? null) === ['']) {
+            unset($input['type']);
+        }
+        $filters = $catalog->validate($input);
         $pages = collect(config('provider_pages'));
         $types = collect($catalog->options()['type'])->intersect($pages->pluck('type'));
         $options = ['type' => $types->all()];
         $personal = $request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile');
         $saved = $personal ? DB::table('saved_provider_pages')->where('user_id', $request->user()->id)->pluck('page_key')->all() : [];
+        $following = $personal ? DB::table('provider_page_follows')->where('user_id', $request->user()->id)->pluck('page_key')->all() : [];
         $paused = Operations::paused('outbound');
         if ($library) {
-            $pages = $pages->only($saved);
+            $pages = $pages->only(array_merge($saved, $following));
         }
         if (! $home && ! $library) {
             if (! empty($filters['type'])) {
@@ -35,30 +40,40 @@ final class ProviderPageController extends Controller
             }
         }
 
-        return response()->view($home ? 'landing' : 'directory', compact('pages', 'filters', 'options', 'saved', 'personal', 'paused', 'library'))
+        return response()->view($home ? 'landing' : 'directory', compact('following', 'pages', 'filters', 'options', 'saved', 'personal', 'paused', 'library'))
             ->header('Cache-Control', 'private, no-store');
     }
 
     public function bookmark(Request $request, Catalog $catalog, string $key)
     {
-        abort_unless(config('discovery.directory_only') && isset(config('provider_pages')[$key]), 404);
-        $request->validate(['action' => 'required|in:save,remove']);
+        abort_unless((config('discovery.directory_only') || config('discovery.official')) && isset(config('provider_pages')[$key]), 404);
+        $request->validate(['action' => 'required|in:save,remove,follow,unfollow']);
         $filters = $catalog->validate($request->only('type', 'q'));
         $owner = ['user_id' => $request->user()->id, 'page_key' => $key];
-        if ($request->input('action') === 'save') {
-            DB::table('saved_provider_pages')->insertOrIgnore($owner);
+        $action = $request->input('action');
+        $table = in_array($action, ['follow', 'unfollow']) ? 'provider_page_follows' : 'saved_provider_pages';
+        if (in_array($action, ['save', 'follow'])) {
+            DB::table($table)->insertOrIgnore($owner);
         } else {
-            DB::table('saved_provider_pages')->where($owner)->delete();
+            DB::table($table)->where($owner)->delete();
+        }
+        $message = match ($action) {
+            'save' => 'Provider page saved.','remove' => 'Removed from saved pages.','follow' => 'Following provider.','unfollow' => 'Provider unfollowed.'
+        };
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message]);
         }
 
-        return redirect()->route($request->boolean('library') ? 'saved' : 'search', $filters)
-            ->with('status', $request->input('action') === 'save' ? 'Provider page saved.' : 'Removed from saved pages.');
+        $target = config('discovery.directory_only') ? ['saved', 'search'] : ['providers.saved', 'providers'];
+
+        return redirect()->route($target[$request->boolean('library') ? 0 : 1], $filters)
+            ->with('status', $message);
     }
 
     public function leave(Request $request, string $key, ExactDestination $policy)
     {
         $url = config('provider_pages')[$key]['url'] ?? null;
-        abort_unless(config('discovery.directory_only') && is_string($url), 404);
+        abort_unless((config('discovery.directory_only') || config('discovery.official')) && is_string($url), 404);
         $request->validate(['confirm' => 'accepted']);
         abort_unless(! Operations::paused('outbound') && $policy->permits($url, (string) parse_url($url, PHP_URL_HOST), $url)
             && $request->input('version') === hash('sha256', $url), 409, 'Provider link unavailable. Refresh the directory.');

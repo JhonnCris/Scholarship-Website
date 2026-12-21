@@ -51,7 +51,15 @@ final class Announcements
 
                 return;
             }
-            $users = DB::table('users')->where('id', '>', $job->last_user_id)->whereIn('id', DB::table('saved_scholarships')->select('user_id')->where('scholarship_id', $event->scholarship_id))->whereNotNull('email_verified_at')
+            $audience = DB::table('saved_scholarships')->select('user_id')->where('scholarship_id', $event->scholarship_id)
+                ->union(DB::table('tracked_applications')->select('user_id')->where('scholarship_id', $event->scholarship_id)->whereNull('removed_at'));
+            $provider = DB::table('scholarships as s')->join('scholarship_programs as g', 'g.id', '=', 's.program_id')->join('scholarship_providers as p', 'p.id', '=', 'g.provider_id')->where('s.id', $event->scholarship_id)->first(['p.id', 'p.registry_key']);
+            $audience->union(DB::table('provider_follows')->select('user_id')->where('provider_id', $provider->id));
+            $directory = ['official-owwa-xi-edsp2' => 'owwa', 'official-owwa-edsp' => 'owwa', 'official-sm-college' => 'sm-college', 'official-dost-undergrad' => 'dost-sei'];
+            if (isset($directory[$provider->registry_key])) {
+                $audience->union(DB::table('provider_page_follows')->select('user_id')->where('page_key', $directory[$provider->registry_key]));
+            }
+            $users = DB::table('users')->where('id', '>', $job->last_user_id)->whereIn('id', $audience)->whereNotNull('email_verified_at')
                 ->where('account_status', 'active')->where('created_at', '<=', $event->recorded_at)
                 ->whereExists(fn ($q) => $q->from('role_user')->join('roles', 'roles.id', '=', 'role_user.role_id')
                     ->whereColumn('role_user.user_id', 'users.id')->where('roles.name', 'student'))
@@ -77,7 +85,7 @@ final class Announcements
         if (! $safety && (! ($preferences->changes_enabled ?? true) || ($preferences->cadence ?? 'immediate') !== 'immediate')) {
             return;
         }
-        if (! DB::table('saved_scholarships')->where($key)->exists()) {
+        if ($type === 'publication' && $item?->availability === 'closed') {
             return;
         }
         $id = (string) Str::uuid();

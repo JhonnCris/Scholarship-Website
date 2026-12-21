@@ -5,6 +5,7 @@ use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProviderPageController;
 use App\Http\Controllers\ReviewController;
@@ -16,6 +17,7 @@ use App\Http\Middleware\Student;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/providers', [ProviderPageController::class, 'index'])->name('providers');
 Route::post('/provider-pages/{key}/visit', [ProviderPageController::class, 'leave'])->middleware('throttle:30,1,provider')->name('provider.leave');
 Route::view('/terms', 'notice', ['terms' => true])->name('terms');
 Route::view('/privacy-notice', 'notice', ['terms' => false])->name('privacy.notice');
@@ -49,6 +51,14 @@ Route::middleware('auth')->group(function () {
             });
             Route::get('/notifications', [InboxController::class, 'index'])->name('inbox');
             Route::post('/notifications', [InboxController::class, 'mark']);
+            Route::controller(PlannerController::class)->group(function () {
+                Route::get('/tracker', 'index')->name('tracker');
+                Route::post('/tracker/private', 'create')->middleware('throttle:20,1,private')->name('tracker.create');
+                Route::post('/tracker/listing/{slug}', 'track')->name('tracker.track');
+                Route::post('/tracker/records/{key}', 'change')->middleware('throttle:90,1,tracker')->name('tracker.change');
+            });
+            Route::post('/follow/{slug}', [LibraryController::class, 'follow'])->name('provider.follow');
+            Route::get('/saved/providers', [ProviderPageController::class, 'index'])->name('providers.saved');
             Route::post('/provider-pages/{key}/bookmark', [ProviderPageController::class, 'bookmark'])->middleware('throttle:30,1,bookmark')->name('provider.bookmark');
             Route::controller(LibraryController::class)->group(function () {
                 Route::get('/saved', 'index')->name('saved');
@@ -88,6 +98,7 @@ Route::middleware(['auth', PrivilegedSession::class])->controller(SourceControll
     Route::get('/admin/collection', 'activity')->name('activity');
     Route::post('/admin/collection/{id}', 'replay')->whereNumber('id')->middleware('throttle:5,1,replay')->name('replay');
     Route::get('/admin/sources', 'index')->name('sources');
+    Route::post('/admin/sources/official/{key}', 'official')->middleware('throttle:15,1,official')->name('sources.official');
     Route::post('/admin/sources', 'change')->middleware('throttle:20,1,sources');
 });
 Route::middleware(['auth', PrivilegedSession::class])->controller(OperationsController::class)->group(function () {

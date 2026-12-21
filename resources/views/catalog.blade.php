@@ -6,6 +6,7 @@
     <div class="wrap explore-intro">
         <h1>{{ $openOnly?'Open scholarships':'Explore scholarships' }}</h1>
         <p>{{ $openOnly?'These scholarships are accepting applications now. Check the deadline before applying.':'Find opportunities by keyword, education level, location or provider.' }}</p>
+        @if(config('discovery.official'))<p><a href="/providers">Browse official provider pages</a> · <a href="/search?status[]=closed">Closed scholarships</a></p>@endif
         <div class="searchbox" role="search"><x-search :value="$filters['q']??''" maxlength="150"/><x-button type="submit">Search</x-button></div>
     </div>
 </section>
@@ -45,7 +46,7 @@
         </details>
     </div>
     <div class="filter-actions">
-        <x-button secondary data-dismiss>Cancel</x-button>
+        <a href="/search">Reset</a><x-button secondary data-dismiss>Cancel</x-button>
         <x-button type="submit">Apply filters</x-button>
     </div>
 </aside></div>
@@ -64,8 +65,13 @@
 @forelse($items as $item)
 <x-listing :type="$item->provider_type" :title="$item->title" :provider="$item->provider" :category="strtoupper($item->provider_type).' · '.ucfirst($item->availability)" :summary="$item->summary" :deadline="$item->deadline??'Not confirmed'" :details="route('details',['slug'=>$item->slug]+$filters)"/>
 @empty
+@if(config('discovery.official') && $openOnly)
+<article><h3>No verified openings match your filters</h3><p>Check provider pages for new announcements or browse previous scholarship cycles.</p>
+<a href="/search">All scholarships</a></article>
+@else
 <article><h3>No matching scholarships</h3><p>Try another keyword or clear your filters.</p>
 <a href="/search">Clear filters</a></article>
+@endif
 @endforelse
 <div class="row">@if($items->previousPageUrl())<a href="{{ $items->previousPageUrl() }}">Previous</a>@endif
 @if($items->nextPageUrl())<a href="{{ $items->nextPageUrl() }}">Next</a>@endif</div>

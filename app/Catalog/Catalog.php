@@ -2,8 +2,10 @@
 
 namespace App\Catalog;
 
+use App\Discovery\OfficialCalls;
 use App\Discovery\Suppression;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -51,7 +53,7 @@ final class Catalog
         $rows
             ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')
             ->whereColumn('src.provider_id', 'p.id')
-            ->crossJoin(DB::raw('LATERAL (SELECT method, status, checked_at, expires_at FROM scholarship_verification_records
+            ->crossJoin(DB::raw('LATERAL (SELECT method, reviewer_id, status, checked_at, expires_at FROM scholarship_verification_records
                 WHERE revision_id=r.id ORDER BY checked_at DESC,id DESC LIMIT 1) AS v'))
             ->where('v.status', 'verified')->where('v.checked_at', '<=', $now)->where('v.expires_at', '>', $now)
             ->where('p.approval', 'approved')->where('src.approval', 'approved')
@@ -64,6 +66,38 @@ final class Catalog
                 'r.benefits', 'r.eligibility', 'r.instructions', 'r.deadline_at', 'r.created_at', 'pub.published_at',
                 'p.id as provider_id', 'p.name as provider', 't.name as provider_type', 't.id as type_id', 'v.method', 'v.checked_at')
             ->selectRaw("$deadline as deadline, $availability as availability", [$today, $now, $today]);
+
+        if (config('discovery.official')) {
+            $calls = OfficialCalls::eligible();
+            $rows->where('v.method', 'human')->whereNotNull('v.reviewer_id')
+                ->whereColumn('src.official_url', 'e.original_url')
+                ->whereExists(fn ($q) => $q->from('review_actions as review')
+                    ->whereColumn('review.revision_id', 'r.id')->whereColumn('review.actor_id', 'v.reviewer_id')
+                    ->whereIn('review.action', ['publish', 'restore']))
+                ->whereExists(fn ($q) => $q->from('audit_logs as transcriber')
+                    ->where('transcriber.entity_type', 'source_snapshots')->where('transcriber.action', 'transcribed')
+                    ->whereColumn('transcriber.entity_id', 'e.id')->whereColumn('transcriber.actor_id', '<>', 'v.reviewer_id'))
+                ->whereExists(function ($query) use ($calls) {
+                    $query->from('snapshot_receipts as receipt')
+                        ->join('source_collection_runs as run', 'run.id', '=', 'receipt.run_id')
+                        ->join('source_requests as req', 'req.id', '=', 'run.request_id')
+                        ->join('source_approvals as authz', 'authz.request_id', '=', 'req.id')
+                        ->whereColumn('receipt.snapshot_id', 'e.id')->whereColumn('req.source_id', 'src.id')
+                        ->whereColumn('req.requested_by', '<>', 'authz.approved_by')
+                        ->whereColumn('req.reviewed_url', 'src.official_url')
+                        ->where('req.method', 'transcription')->where('req.access_mode', 'replay')
+                        ->where('req.automatic', false)->where('req.expires_at', '>', now('UTC')->toIso8601String())
+                        ->where(function ($set) use ($calls) {
+                            $set->whereRaw('false');
+                            foreach ($calls as $key => $call) {
+                                $set->orWhere(fn ($q) => $q->where('p.registry_key', 'official-'.$key)
+                                    ->where('g.program_key', $key)->where('s.cycle', $call['cycle'])
+                                    ->where('src.official_url', $call['url'])
+                                    ->where('req.permission_evidence', 'like', OfficialCalls::version($call)."\n%"));
+                            }
+                        });
+                });
+        }
 
         return DB::query()->fromSub($rows, 'listing');
     }
@@ -78,9 +112,27 @@ final class Catalog
 
     public function options(): array
     {
-        $values = [];
-        foreach (self::FILTERS + ['type' => 'provider_types'] as $key => $table) {
-            $values[$key] = DB::table($table)->orderBy('id')->pluck('name', 'id')->all();
+        // Reference labels are public and stable. Never cache decisions, listings or user data.
+        if (config('database.monster_staging')) {
+            return Cache::store('file')->remember(
+                'catalog.options.'.config('database.connections.pgsql.database'), 300, fn () => $this->referenceOptions()
+            );
+        }
+
+        return $this->referenceOptions();
+    }
+
+    private function referenceOptions(): array
+    {
+        // Fetch all four reference lists in one round trip. Only fixed table names enter the query.
+        $tables = self::FILTERS + ['type' => 'provider_types'];
+        $values = array_fill_keys(array_keys($tables), []);
+        $parts = [];
+        foreach ($tables as $key => $table) {
+            $parts[] = "select '$key' as kind, id, name from $table";
+        }
+        foreach (DB::select(implode(' union all ', $parts).' order by kind, id') as $option) {
+            $values[$option->kind][$option->id] = $option->name;
         }
 
         return $values;

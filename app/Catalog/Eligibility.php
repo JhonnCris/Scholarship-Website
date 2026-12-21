@@ -9,10 +9,21 @@ final class Eligibility
     /** Use the same published education levels and rule tree on cards and details. */
     public function assess(iterable $items, array $profile): void
     {
-        $ids = collect($items)->pluck('revision_id');
-        $rules = DB::table('eligibility_rules')->whereIn('revision_id', $ids)->orderBy('node')->get()->groupBy('revision_id');
-        $levels = DB::table('education_levels')->pluck('name', 'id');
-        $tags = DB::table('revision_levels')->whereIn('revision_id', $ids)->get()->groupBy('revision_id');
+        $ids = collect($items)->pluck('revision_id')->unique();
+        if ($ids->isEmpty()) {
+            return;
+        }
+        // One snapshot for the rules and education tags. Keep rule order and numeric IDs.
+        $criteria = DB::selectOne(<<<'SQL'
+            WITH selected AS (SELECT jsonb_array_elements_text(?::jsonb)::bigint AS id)
+            SELECT
+                (SELECT json_agg(r ORDER BY r.node) FROM eligibility_rules r JOIN selected s ON s.id = r.revision_id) AS rules,
+                (SELECT json_agg(t) FROM revision_levels t JOIN selected s ON s.id = t.revision_id) AS tags,
+                (SELECT json_object_agg(id, name ORDER BY id) FROM education_levels) AS levels
+            SQL, [$ids->values()->toJson()]);
+        $rules = collect(json_decode($criteria->rules ?? '[]', false, 512, JSON_THROW_ON_ERROR))->groupBy('revision_id');
+        $tags = collect(json_decode($criteria->tags ?? '[]', false, 512, JSON_THROW_ON_ERROR))->groupBy('revision_id');
+        $levels = collect(json_decode($criteria->levels ?? '{}', true, 512, JSON_THROW_ON_ERROR));
         foreach ($items as $item) {
             $nodes = $rules->get($item->revision_id, collect());
             [$match, $reasons] = $this->evaluate($nodes->all(), $profile);

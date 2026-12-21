@@ -28,8 +28,11 @@ class AppServiceProvider extends ServiceProvider
         // Only student account messages opt in. Staff and other QA mail stay isolated.
         VerifyEmail::toMailUsing(fn ($user, $url) => $this->accountMessage()
             ->subject('Verify your IskoLink email')
-            ->line('Open this link in the browser where you signed in to finish setting up your student account.')
+            ->greeting('Confirm your IskoLink account')
+            ->line('You received this email because someone entered your address when creating a student account on IskoLink.')
+            ->line('Open this link in the browser where you signed in to finish setting up your student account. It expires in '.config('auth.verification.expire', 60).' minutes.')
             ->action('Verify email address', $url)
+            ->line('If the link expires, sign in to IskoLink and select Resend email.')
             ->line('If you did not create this account, ignore this email.'));
         ResetPassword::toMailUsing(fn ($user, $token) => $this->accountMessage()
             ->subject('Reset your IskoLink password')

@@ -15,6 +15,10 @@ final class MailjetTransport extends AbstractTransport
     public static function configured(): bool
     {
         return app()->environment('staging')
+            && config('staging.mail_recipients') !== []
+            && filled(config('staging.sender_domain'))
+            && str_ends_with(strtolower((string) config('mail.from.address')), '@'.config('staging.sender_domain'))
+            && ! in_array(config('staging.sender_domain'), ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'yahoo.com'], true)
             && filled(config('mail.mailers.mailjet.key'))
             && filled(config('mail.mailers.mailjet.secret'))
             && filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL)
@@ -45,20 +49,25 @@ final class MailjetTransport extends AbstractTransport
         }
 
         $recipient = $mail->getTo()[0]->getAddress();
-        if (self::placeholder($recipient)
+        if (! in_array(strtolower($recipient), config('staging.mail_recipients'), true) || self::placeholder($recipient)
             || RateLimiter::increment('account-mail:'.hash('sha256', strtolower($recipient)), 3600) > 5
             || RateLimiter::increment('account-mail:daily', 86400) > 180) {
             throw new TransportException('Account mail unavailable.');
         }
 
+        $support = config('discovery.safety_contact');
+        $reply = is_string($support) && filter_var($support, FILTER_VALIDATE_EMAIL) && ! preg_match('/[?#%]/', $support)
+            ? ['ReplyTo' => ['Email' => $support]] : [];
         try {
             $response = Http::withBasicAuth(config('mail.mailers.mailjet.key'), config('mail.mailers.mailjet.secret'))
                 ->acceptJson()->connectTimeout(3)->timeout(8)->withoutRedirecting()
                 ->post('https://api.mailjet.com/v3.1/send', [
                     'Messages' => [[
+                        ...$reply,
                         'From' => ['Name' => 'IskoLink', 'Email' => config('mail.from.address')],
                         'To' => [['Email' => $recipient]],
                         'Subject' => $mail->getSubject(),
+                        'TextPart' => $mail->getTextBody() ?: trim(html_entity_decode(strip_tags($mail->getHtmlBody()), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
                         'HTMLPart' => $mail->getHtmlBody(),
                         'TrackClicks' => 'disabled',
                         'TrackOpens' => 'disabled',

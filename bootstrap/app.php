@@ -12,7 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SessionVersion::class]);
+        $middleware->web(prepend: [\App\Http\Middleware\RestrictedStaging::class], append: [SessionVersion::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['password', 'current_password', 'password_confirmation', 'factor', 'token']);

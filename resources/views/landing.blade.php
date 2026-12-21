@@ -11,7 +11,7 @@
                     <x-search :value="$filters['q']??''" maxlength="150"/>
                     <x-button type="submit">Search</x-button>
                 </form>
-                <a href="/search" class="browse-link">Browse scholarship sources <x-icon name="arrow-right" size="20"/></a>
+                <a href="/search" class="browse-link">{{ config('discovery.official')?'Browse scholarships':'Browse scholarship sources' }} <x-icon name="arrow-right" size="20"/></a>
             </div>
         </div>
     </section>
@@ -24,6 +24,7 @@
     </section>
     <section class="wrap providers">
         <h2>Browse by provider</h2>
+        @if(config('discovery.official'))<p><a href="/providers">View official provider pages</a></p>@endif
         <div @class(['provider-links','directory-types'=>isset($pages)])>
             @foreach($options['type'] as $id=>$name)
                 <a href="{{ route('search',['type'=>[$id]]) }}">
@@ -59,7 +60,7 @@
             @forelse($items as $item)
                 <x-listing :type="$item->provider_type" :title="$item->title" :provider="$item->provider" :category="strtoupper($item->provider_type).' · '.ucfirst($item->availability)" :summary="$item->summary" :deadline="$item->deadline??'Not confirmed'" :details="route('details',['slug'=>$item->slug]+$filters)"/>
             @empty
-                <p>No verified announcements are currently available.</p>
+                <p>No verified announcements are currently available. @if(config('discovery.official'))<a href="/providers">Browse official pages</a>@endif</p>
             @endforelse
         </div>
     </section>

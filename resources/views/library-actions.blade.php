@@ -11,12 +11,17 @@
 <x-button secondary :data-dialog="'remove-'.$item->id"><x-icon name="bookmark-simple" size="20" fill/>Saved</x-button>
 <x-dialog :id="'remove-'.$item->id" title="Remove saved scholarship?">
 <p>You can save this scholarship again while it is available.</p>
-<form method="post" action="{{ route('unsave',$item->id) }}">@csrf
+<form data-inline method="post" action="{{ route('unsave',$item->id) }}">@csrf
 <x-dialog-actions><x-button type="submit" name="confirm" value="1">Remove</x-button></x-dialog-actions></form>
 </x-dialog>
 @else
-<form method="post" action="{{ route('save',$item->slug) }}">@csrf
+<form data-inline method="post" action="{{ route('save',$item->slug) }}">@csrf
 <x-button type="submit"><x-icon name="bookmark-simple" size="20"/>Save</x-button></form>
+@endif
+@if(isset($tracked) && $tracked)
+<a class="btn secondary" href="/tracker">View tracker</a>
+@elseif(in_array($item->availability,['open','upcoming']))
+<form method="post" data-inline action="{{ route('tracker.track',$item->slug) }}">@csrf<x-button type="submit" secondary>Add to tracker</x-button></form>
 @endif
 @endif
 @endguest

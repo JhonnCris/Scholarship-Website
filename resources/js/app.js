@@ -4,8 +4,15 @@ document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-dialog]');
     if (trigger) {
         const dialog = document.getElementById(trigger.dataset.dialog);
+        if (!dialog) return;
+        event.preventDefault();
         dialog.showModal();
         if (dialog.id === 'filters') dialog.querySelector('.dialog-close').focus();
+        const firstField = dialog.querySelector('.tracker-fields input');
+        if (firstField) {
+            firstField.focus({preventScroll:true});
+            dialog.scrollTop = 0;
+        }
     }
 });
 document.querySelectorAll('.chip').forEach(chip => {
@@ -83,6 +90,7 @@ if (progress) {
 const details = document.querySelector('[data-details]');
 if (details) {
     const form = details.form;
+    lockSubmission(form);
     const security = form.querySelector('[data-security]');
     const next = details.querySelector('[data-next]');
     const back = security.querySelector('[data-back]');
@@ -150,3 +158,130 @@ for (const select of document.querySelectorAll('.region-guide select')) {
     document.fonts.ready.then(showSelection);
     window.addEventListener('pageshow', showSelection);
 }
+
+function lockSubmission(form) {
+    const submit = form.querySelector('[type=submit]');
+    if (!submit || submit.disabled) return;
+    form.addEventListener('submit', event => {
+        if (submit.disabled) event.preventDefault();
+        else if (!event.defaultPrevented) submit.disabled = true;
+    });
+    window.addEventListener('pageshow', () => { submit.disabled = false; });
+}
+document.querySelectorAll('[data-resend]').forEach(lockSubmission);
+
+document.addEventListener('submit', event => {
+    const select = event.target.querySelector('[data-type-select]');
+    if (select && !select.value) select.removeAttribute('name');
+});
+
+const trackerOptions = document.querySelector('.tracker-options');
+if (trackerOptions && matchMedia('(max-width:580px)').matches) trackerOptions.open = false;
+const messages = new WeakMap();
+let sending = false;
+function notify(message, dialog, error = false) {
+    let region = document.getElementById('feedback');
+    if (dialog) {
+        region = dialog.querySelector('.action-feedback') ?? document.createElement('p');
+        region.className = 'action-feedback';
+        region.setAttribute('role', error ? 'alert' : 'status');
+        dialog.prepend(region);
+    }
+    clearTimeout(messages.get(region));
+    region.classList.remove('near-top');
+    region.textContent = message;
+    region.classList.toggle('failed',error);
+    if (!dialog && matchMedia('(max-width:900px)').matches) {
+        const box = region.getBoundingClientRect();
+        const overlaps = element => {
+            const rect = element.getBoundingClientRect();
+            return rect.top < box.bottom && rect.bottom > box.top && rect.left < box.right && rect.right > box.left;
+        };
+        if ([...document.querySelectorAll('main :is(button, a, input, select, summary)')].some(overlaps)) {
+            region.classList.add('near-top');
+        }
+    }
+    if (error && dialog) region.scrollIntoView({block:'nearest'});
+    messages.set(region,setTimeout(() => { region.textContent = ''; }, error ? 12000 : 4000));
+}
+
+// Render the server's current, owner-scoped list after a mutation. Never retry a POST.
+document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches('[data-inline]')) return;
+    const main = form.closest('main,[role=main]');
+    if (!main) return;
+    event.preventDefault();
+    const dialog = form.closest('dialog');
+    if (sending) return notify('Please wait for the previous update.', dialog);
+    const data = new FormData(form,event.submitter);
+    const position = [...main.querySelectorAll('form[data-inline]')].indexOf(form);
+    const trigger = dialog && main.querySelector('[data-dialog="'+dialog.id+'"]');
+    const scroll = dialog?.scrollTop;
+    sending = true;
+    form.setAttribute('aria-busy','true');
+    let saved = false;
+    try {
+        const options = {credentials:'same-origin', redirect:'error', cache:'no-store'};
+        const response = await fetch(form.getAttribute('action'), {...options, method:'POST', body:data,
+            headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}});
+        if (!response.ok) {
+            const reason = {409:'This record changed. Refresh before editing again.',419:'Session expired. Refresh and sign in again.',429:'Too many updates. Please wait a minute.'};
+            const validation = response.status === 422 && (await response.json()).message;
+            return notify(validation || reason[response.status] || 'Could not update this item. Refresh and try again.',dialog,true);
+        }
+        saved = true;
+        const result = await response.json();
+        const page = await fetch(location.href,options);
+        if (!page.ok) throw Error();
+        const next = new DOMParser().parseFromString(await page.text(),'text/html').querySelector('main,[role=main]');
+        if (!next) throw Error();
+        const y = window.scrollY;
+        const query = main.querySelector('input[type=search]');
+        if (query && next.querySelector('input[type=search]')) next.querySelector('input[type=search]').value = query.value;
+        for (const selector of ['.tracker-options','.mobile-types']) {
+            if (next.querySelector(selector)) next.querySelector(selector).open = main.querySelector(selector).open;
+        }
+        dialog?.close();
+        main.replaceWith(next);
+        const keep = form.hasAttribute('data-keep') && document.getElementById(dialog.id);
+        let focus = trigger ? next.querySelector('[data-dialog="'+dialog.id+'"]') :
+            [...next.querySelectorAll('form[data-inline]')].filter(item => item.getAttribute('action') === form.getAttribute('action'))
+            .find(item => item.querySelector('[name=action]')?.value.includes('follow') === data.get('action')?.includes('follow'))?.querySelector('button');
+        focus ??= next.querySelectorAll('form[data-inline]')[position]?.querySelector('button') ?? next.querySelector('button');
+        focus?.focus({preventScroll:true});
+        if (keep) {
+            keep.showModal();
+            const task = [...keep.querySelectorAll('.task-check')].find(button =>
+                button.form.elements.label.value === (data.get('replacement') || data.get('label')));
+            (data.get('action') !== 'add' && task || keep.querySelector('input[name=label]:not([type=hidden])')).focus({preventScroll:true});
+            keep.scrollTop = scroll;
+            keep.querySelector(':focus')?.scrollIntoView({block:'nearest'});
+        }
+        window.scrollTo(0,y);
+        notify(result.message,keep);
+    } catch {
+        notify(saved ? 'Update received. Refresh this page to view it.' : 'Update could not be confirmed. Check your connection and refresh.', dialog?.open && dialog,true);
+    } finally {
+        sending = false;
+        form.removeAttribute('aria-busy');
+    }
+});
+
+const researchFilter = document.querySelector('[data-research-filter]');
+researchFilter?.addEventListener('input', () => {
+    const panel = researchFilter.closest('.research');
+    const query = researchFilter.value.trim().toLowerCase();
+    let count = 0;
+    for (const group of panel.querySelectorAll(':scope > details')) {
+        let shown = 0;
+        for (const row of group.querySelectorAll('[data-research-record]')) {
+            row.hidden = !row.querySelector('summary').textContent.toLowerCase().includes(query);
+            if (!row.hidden) shown++;
+        }
+        group.hidden = shown === 0;
+        group.open = !!query && shown > 0;
+        count += shown;
+    }
+    panel.querySelector('[data-research-count]').textContent = query ? count+' matching records' : '';
+});

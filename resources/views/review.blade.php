@@ -8,6 +8,10 @@
 <p>{{ $item->original_url }} · {{ $item->observed_at }}</p><blockquote>{{ $item->passage }}</blockquote>
 <p>Provider {{ $item->provider_status }} · Source {{ $item->source_status }}</p>
 @foreach(['description','eligibility','benefits','instructions'] as $field)<h3>{{ ucfirst($field) }}</h3><p>{{ $item->$field??'Unknown' }}</p>@endforeach
+@if(config('discovery.official'))
+<p>Opens {{ $item->opens_on??'Not specified' }} · {{ $item->deadline_date < now('Asia/Manila')->toDateString()?'Closed · historical cycle':'Confirm intake dates' }}</p>
+@foreach($facts['eligibility_rules'] as $rule)<p>{{ $rule->original }}</p>@endforeach
+@endif
 <p>Deadline {{ $item->deadline_at??$item->deadline_date??'Unknown' }}</p>
 @foreach($facts['revision_requirements'] as $req)<p>{{ $req->requirement }}</p>@endforeach
 @foreach($links as $link)
@@ -16,7 +20,7 @@
 @if(auth()->user()->hasPermission('approve-trust-change') && !in_array($link->health,['blocked','suspicious']))
 <form method="post" action="{{ route('review.destination',$item->id) }}" class="stack">@csrf
 <input type="hidden" name="link" value="{{ $link->id }}"><input type="hidden" name="stamp" value="{{ $stamp }}">
-<label class="row"><input type="checkbox" name="confirm" value="1" required>I independently verified this exact destination and its official authorization.</label>
+<label class="row"><input type="checkbox" name="confirm" value="1" required>I independently verified this exact destination and its official authorization. @if(config('discovery.official'))Approval requests a single HTTPS header check for this source.@endif</label>
 <x-button type="submit" secondary>Approve {{ $link->purpose }} destination</x-button>
 </form>@endif
 @endforeach

@@ -3,7 +3,16 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$monster = env('MONSTERASP_STAGING', false) === true || str_ends_with(strtolower((string) env('DB_HOST')), '.public.databaseasp.net');
+if ($monster && (! in_array(env('APP_ENV'), ['integration', 'staging'], true)
+    || env('DB_CONNECTION') !== 'pgsql' || env('DB_URL') || env('DATABASE_URL')
+    || ! preg_match('/^db[0-9]+\.public\.databaseasp\.net$/D', (string) env('DB_HOST'))
+    || env('DB_SSLMODE') !== 'verify-full' || ! env('DB_SSLROOTCERT'))) {
+    throw new RuntimeException('Invalid staging database or TLS configuration.');
+}
+
 return [
+    'monster_staging' => $monster,
 
     /*
     |--------------------------------------------------------------------------
@@ -95,9 +104,13 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
+            'search_path' => $monster ? null : 'public',
             'timezone' => 'UTC',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            ...($monster ? [
+                'sslrootcert' => env('DB_SSLROOTCERT'),
+                'options' => [PDO::ATTR_EMULATE_PREPARES => true],
+            ] : []),
         ],
 
         'sqlsrv' => [

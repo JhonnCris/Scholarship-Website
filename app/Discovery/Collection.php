@@ -49,6 +49,9 @@ final class Collection
                     || ! $actor instanceof User || ! $actor->hasPermission('run-discovery') || (int) $citation['proposal'] !== $permission->id))) {
                 return 'blocked';
             }
+            if (config('discovery.official')) {
+                abort_unless($citation && ! $fetch && $trigger === 'manual', 403);
+            }
             if ($fetch && ($permission->access_mode !== 'fetch' || ! config('discovery.collection_enabled'))) {
                 return 'blocked';
             }
@@ -149,22 +152,40 @@ final class Collection
 
     private function candidate(object $source, object $snapshot, array $data, string $adapter): string
     {
+        $official = config('discovery.official');
+        if ($official) {
+            $call = OfficialCalls::eligible()[$data['identifier']] ?? null;
+            abort_unless($call && $call['url'] === $source->official_url && $call['cycle'] === $data['cycle'], 409);
+        }
         $identity = ['provider_id' => $source->provider_id, 'program_key' => strtolower($data['identifier'])];
         DB::table('scholarship_programs')->insertOrIgnore($identity);
         $program = DB::table('scholarship_programs')->where($identity)->sole();
         $key = ['program_id' => $program->id, 'cycle' => trim($data['cycle'])];
         DB::table('scholarships')->insertOrIgnore($key + ['slug' => (string) Str::uuid()]);
         $cycle = DB::table('scholarships')->where($key)->lockForUpdate()->first();
-        $last = DB::table('scholarship_revisions as r')->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')->where('r.scholarship_id', $cycle->id)->orderByDesc('r.revision_number')->first(['r.revision_number', 'e.content_hash']);
+        $last = DB::table('scholarship_revisions as r')->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')->where('r.scholarship_id', $cycle->id)->orderByDesc('r.revision_number')->first(['r.id', 'r.revision_number', 'e.content_hash']);
         ksort($data);
         $digest = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
-        if ($last && ($last->content_hash === $snapshot->content_hash || DB::table('candidate_fingerprints as fp')->join('scholarship_revisions as rev', 'rev.id', '=', 'fp.revision_id')->where('rev.scholarship_id', $cycle->id)->where('rev.revision_number', $last->revision_number)->where('fp.digest', $digest)->exists())) {
+        if ($last && $last->content_hash === $snapshot->content_hash) {
             return 'duplicate';
+        }
+        if ($last && DB::table('candidate_fingerprints')->where(['revision_id' => $last->id, 'digest' => $digest])->exists()) {
+            // Only fresh evidence for an expired, previously published review can reopen an unchanged cycle.
+            $renew = $official && DB::table('publication_state')->where(['scholarship_id' => $cycle->id,
+                'revision_number' => $last->revision_number, 'status' => 'published'])->exists()
+                && DB::table('scholarship_verification_records')->where('revision_id', $last->id)
+                    ->where('status', 'verified')->where('method', 'human')->where('expires_at', '<=', now('UTC')->toIso8601String())->exists();
+            if (! $renew) {
+                return 'duplicate';
+            }
         }
         $id = DB::table('scholarship_revisions')->insertGetId(['scholarship_id' => $cycle->id, 'revision_number' => ($last->revision_number ?? 0) + 1, 'snapshot_id' => $snapshot->id,
             'title' => $data['name'], 'description' => $data['description'], 'summary' => mb_substr($data['description'], 0, 240),
             'benefits' => $data['benefits'] ?? null, 'eligibility' => $data['eligibility'] ?? null, 'instructions' => $data['instructions'] ?? null,
-            'confirmed_open' => $data['open'] ?? null, 'deadline_date' => $data['deadline'] ?? null, 'reason' => 'Stored source extraction', 'created_at' => now('UTC')->toIso8601String()]);
+            'opens_on' => $call['opens'] ?? null, 'confirmed_open' => $data['open'] ?? null, 'deadline_date' => $data['deadline'] ?? null, 'reason' => 'Stored source extraction', 'created_at' => now('UTC')->toIso8601String()]);
+        if ($official) {
+            OfficialCalls::classify($id, $call);
+        }
         DB::table('candidate_fingerprints')->insert(['revision_id' => $id, 'digest' => $digest]);
         foreach ($data['requirements'] ?? [] as $requirement) {
             DB::table('revision_requirements')->insert(['revision_id' => $id, 'requirement' => $requirement]);
@@ -177,9 +198,10 @@ final class Collection
         $blocked = DB::table('scholarship_revisions as r')->join('scholarships as s', 's.id', '=', 'r.scholarship_id')
             ->join('scholarship_programs as g', 'g.id', '=', 's.program_id')->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
             ->where('r.id', $id)->whereExists(fn ($q) => Suppression::active($q))->exists();
-        $text = implode("\n", [$data['name'], $data['description'], $data['eligibility'] ?? '', $data['instructions'] ?? '', $data['benefits'] ?? '', ...($data['requirements'] ?? [])]);
+        $text = implode("\n", [$data['name'], $data['cycle'], $data['description'], $data['eligibility'] ?? '', $data['instructions'] ?? '', $data['benefits'] ?? '', ...($data['requirements'] ?? [])]);
         $text = preg_replace('/\b(?:no (?:application|processing) fee|never share your (?:otp|password))\b/iu', '', $text);
-        if (preg_match('/\b(?:(?:application|processing|registration)\s+fees?|(?:send|provide|enter|share|submit|disclose)\s+(?:your\s+)?(?:bank(?:ing)?\s+(?:password|credentials|pin)|password|otp|one[- ]time (?:password|code)))\b/iu', $text)) {
+        $demand = preg_match('/\b(?:pay|deposit|transfer|remit|send|wire)\b.{0,40}(?:₱|\b(?:php|pesos?|gcash|maya|money|cash|payment|funds?|bank account)\b)|\b(?:payment|deposit)\s+(?:required|instructions?)\b/iu', $text);
+        if ($demand || preg_match('/\b(?:(?:application|processing|registration|reservation|release|verification|claim)\s+fees?|(?:send|provide|enter|share|submit|disclose)\s+(?:your\s+)?(?:bank(?:ing)?\s+(?:password|credentials|pin)|(?:account |login |email )?(?:credentials|password)|otp|one[- ]time (?:password|code|pin)))\b/iu', $text)) {
             DB::table('scholarship_risk_findings')->insert(['scholarship_id' => $cycle->id, 'reason' => 'Possible fee or credential request in source evidence', 'severity' => 'blocking', 'detected_at' => now()]);
             $blocked = true;
         }

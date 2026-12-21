@@ -2,21 +2,27 @@
 
 namespace App\Trust;
 
+use App\Discovery\OfficialCalls;
 use App\Discovery\PublicTransport;
+use App\Models\User;
 use App\Operations;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 final class MonitorApprovedLinks
 {
     public function __construct(private PublicTransport $transport, private LinkMonitor $monitor) {}
 
-    public function check(int $id): int
+    public function check(int $id, bool $manual = false): int
     {
-        if (! config('discovery.collection_enabled') || Operations::paused('outbound') || Operations::paused('collection')) {
+        // One HEAD check of a separately consented source after an administrator's explicit decision.
+        $actor = $manual ? Auth::user() : null;
+        $manual = $actor instanceof User && config('discovery.official') && $actor->hasPermission('approve-trust-change');
+        if ((! $manual && ! config('discovery.collection_enabled')) || Operations::paused('outbound') || Operations::paused('collection')) {
             return 0;
         }
 
-        return DB::transaction(function () use ($id) {
+        return DB::transaction(function () use ($id, $manual) {
             $now = now('UTC');
             $at = $now->toIso8601String();
             if (Operations::paused('outbound') || Operations::paused('collection')) {
@@ -26,7 +32,11 @@ final class MonitorApprovedLinks
                 ->join('scholarship_revisions as r', 'r.id', '=', 'l.revision_id')->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
                 ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')->join('scholarship_providers as p', 'p.id', '=', 'src.provider_id')
                 ->where('p.approval', 'approved')->where('src.approval', 'approved')->where('p.valid_until', '>', $at)->where('src.valid_until', '>', $at)
-                ->whereIn('a.exact_url', config('discovery.monitor_urls'))->where('l.id', $id)->whereColumn('l.original_url', 'a.exact_url')->whereNull('a.revoked_at')->where('a.approved_at', '<=', $at)
+                ->when($manual, fn ($q) => $q->where('l.purpose', 'source')->whereColumn('a.exact_url', 'src.official_url')
+                    ->whereExists(fn ($grant) => $grant->from('source_requests as req')->join('source_approvals as approval', 'approval.request_id', '=', 'req.id')
+                        ->whereColumn('req.source_id', 'src.id')->whereColumn('req.reviewed_url', 'a.exact_url')
+                        ->where('req.expires_at', '>', $at)->where('req.method', 'transcription')->where('req.access_mode', 'replay')))
+                ->whereIn('a.exact_url', $manual ? array_column(OfficialCalls::eligible(), 'url') : config('discovery.monitor_urls'))->where('l.id', $id)->whereColumn('l.original_url', 'a.exact_url')->whereNull('a.revoked_at')->where('a.approved_at', '<=', $at)
                 ->where('a.expires_at', '>', $at)->whereNotIn('l.health', ['suspicious', 'blocked'])
                 ->whereRaw("coalesce((select retry_at from link_health_checks where link_id=l.id order by id desc limit 1),l.checked_at + interval '4 hours','-infinity') <= ?::timestamptz", [$at])
                 ->orderByRaw('l.checked_at NULLS FIRST, l.id')->lock('FOR UPDATE SKIP LOCKED')->first(['l.id', 'a.exact_url', 'l.purpose']);

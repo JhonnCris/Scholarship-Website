@@ -18,7 +18,7 @@ final class OperationsController extends Controller
         $student = $request->user();
         $id = $student->id;
         $data = ['account' => $student->only('name', 'email'), 'searches' => $searches->configurations($id)->values()];
-        foreach (['student_profiles', 'notification_preferences', 'saved_scholarships', 'saved_provider_pages', 'tracked_applications', 'application_status_history', 'personal_items', 'provider_follows', 'application_reminders', 'requirement_checks', 'notifications', 'daily_deliveries', 'account_deletion_requests'] as $table) {
+        foreach (['student_profiles', 'notification_preferences', 'saved_scholarships', 'saved_provider_pages', 'provider_page_follows', 'private_applications', 'private_requirements', 'tracked_applications', 'application_status_history', 'personal_items', 'provider_follows', 'application_reminders', 'requirement_checks', 'notifications', 'daily_deliveries', 'account_deletion_requests'] as $table) {
             $data[$table] = DB::table($table)->where('user_id', $id)->get();
         }
 
@@ -77,7 +77,11 @@ final class OperationsController extends Controller
         if ($user->hasPermission('view-health')) {
             $metrics = ['Scheduler signal' => cache('operations:scheduler') ? 'Recent' : 'Missing',
                 'Database queue signal' => config('queue.default') === 'database' ? (cache('operations:queue') ? 'Recent' : 'Missing') : 'Unavailable',
-                ...(config('discovery.directory_only') ? [
+                ...(config('discovery.official') && ! config('discovery.directory_only') ? [
+                    'Official provider pages' => count(config('provider_pages')),
+                    'Verified listings' => $catalog->visible()->count(),
+                    'Scholarship collection' => 'Admin review only',
+                ] : (config('discovery.directory_only') ? [
                     'Official provider pages' => count(config('provider_pages')),
                     'Scholarship collection' => 'Disabled',
                 ] : [
@@ -86,7 +90,7 @@ final class OperationsController extends Controller
                     'Paused after repeated failures' => DB::table('scan_schedule')->where('failures', '>=', 3)->count(),
                     'Last successful collection (UTC)' => DB::table('source_collection_runs')->whereIn('outcome', ['review', 'duplicate'])->selectRaw("to_char(max(completed_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') as last")->first()->last ?? 'No successful runs',
                     'Failed scans' => DB::table('source_collection_runs')->where('outcome', 'failed')->count(),
-                ]),
+                ])),
                 'Pending dispatches' => DB::table('event_dispatch')->whereNull('completed_at')->count(),
                 'Open blocking findings' => DB::table('scholarship_risk_findings')->where('severity', 'blocking')->whereNull('resolved_at')->count(),
                 'Queue backlog' => DB::table('jobs')->count(), 'Failed jobs' => DB::table('failed_jobs')->count()];

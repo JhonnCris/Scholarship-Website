@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Catalog\Announcements;
 use App\Catalog\Catalog;
 use App\Catalog\Outbound;
+use App\Discovery\OfficialCalls;
 use App\Discovery\ReviewEvidence;
 use App\Models\User;
 use App\Operations;
@@ -29,7 +30,7 @@ final class ReviewController extends Controller
         $state = $request->query('state', 'pending');
         abort_unless(in_array($state, ['pending', 'published', 'removed'], true), 422);
         $rows = DB::table('scholarship_revisions as r')->leftJoin('publication_state as p', 'p.scholarship_id', '=', 'r.scholarship_id')
-            ->when(config('discovery.directory_only'), fn ($q) => $q->whereNotExists(fn ($sub) => $sub->from('source_snapshots as e')
+            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->whereNotExists(fn ($sub) => $sub->from('source_snapshots as e')
                 ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')->join('scholarship_providers as provider', 'provider.id', '=', 'src.provider_id')
                 ->whereColumn('e.id', 'r.snapshot_id')->where('provider.name', 'like', 'DEMO · %')))
             ->select('r.title', 'r.id', 'r.revision_number', 'p.status');
@@ -61,8 +62,12 @@ final class ReviewController extends Controller
         if ($lock) {
             $q->lockForUpdate();
         }
-        $item = $q->first(['r.*', 'e.passage', 'e.original_url', 'e.content_hash', 'e.observed_at', 'p.name', 'p.approval as provider_status', 'p.valid_until as provider_expiry', 'src.approval as source_status', 'src.valid_until as source_expiry']);
-        abort_if(config('discovery.directory_only') && str_starts_with($item->name, 'DEMO · '), 404);
+        $item = $q->first(['r.*', 'p.registry_key', 'e.passage', 'e.original_url', 'e.content_hash', 'e.observed_at', 'p.name', 'p.approval as provider_status', 'p.valid_until as provider_expiry', 'src.approval as source_status', 'src.valid_until as source_expiry']);
+        abort_if((config('discovery.directory_only') || config('discovery.official')) && str_starts_with($item->name, 'DEMO · '), 404);
+        if (config('discovery.official')) {
+            $call = OfficialCalls::eligible()[substr($item->registry_key, 9)] ?? null;
+            abort_unless(str_starts_with($item->registry_key, 'official-') && $call && $call['url'] === $item->original_url, 404);
+        }
         $state = DB::table('publication_state')->where('scholarship_id', $cycle->id)->first();
         $linkQuery = DB::table('scholarship_links')->where('revision_id', $id)->orderBy('id');
         if ($lock) {
@@ -117,7 +122,7 @@ final class ReviewController extends Controller
             Operations::log('destination-approved', 'scholarship_links', $link->id);
         });
 
-        app(MonitorApprovedLinks::class)->check((int) $input['link']);
+        app(MonitorApprovedLinks::class)->check((int) $input['link'], config('discovery.official'));
 
         return redirect()->route('review', $id)->with('decision', 'Approval recorded. Only current, successful technical checks enable links.');
     }
@@ -132,6 +137,9 @@ final class ReviewController extends Controller
         $a = $data['action'];
         $actor = $request->user();
         abort_unless($actor->hasPermission(self::GRANTS[$a]), 403);
+        if (config('discovery.official') && in_array($a, ['publish', 'restore'], true)) {
+            abort_unless($actor->hasPermission('approve-trust-change'), 403);
+        }
         if (in_array($a, ['publish', 'restore', 'request'], true)) {
             foreach (self::CHECKS as $check) {
                 $request->validate(['checks.'.$check => 'accepted']);
@@ -205,6 +213,9 @@ final class ReviewController extends Controller
                 return;
             }
             $transcriber = DB::table('audit_logs')->where(['entity_type' => 'source_snapshots', 'entity_id' => $r->snapshot_id, 'action' => 'transcribed'])->first();
+            if (config('discovery.official')) {
+                abort_unless($transcriber && $r->benefits && $r->eligibility && $r->deadline_date, 409);
+            }
             if ($transcriber) {
                 abort_if(! $transcriber->actor_id || $transcriber->actor_id === $actor->id, 403);
                 $grant = DB::table('source_requests as req')->join('source_approvals as a', 'a.request_id', '=', 'req.id')

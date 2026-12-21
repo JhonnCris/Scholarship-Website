@@ -12,7 +12,7 @@
 <a href="/admin">Administration</a>
 @else
 @php($personal=auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
-<x-navigation :active="$active" :items="['Home'=>['house','/'],'Explore'=>['compass','/search']]+(config('discovery.directory_only')?[]:['Open now'=>['calendar-check','/search?status[]=open&sort=deadline']])+($personal?['Saved'=>['bookmark-simple','/saved']]:[])"/>
+<x-navigation :active="$active" :items="['Home'=>['house','/'],'Explore'=>['compass','/search']]+(config('discovery.directory_only')?[]:['Open now'=>['calendar-check','/search?status[]=open&sort=deadline']])+($personal?['Saved'=>['bookmark-simple','/saved'],'Tracker'=>['clipboard-text','/tracker']]:[])"/>
 <div class="row account">
 @include('bell')
 @auth
@@ -23,4 +23,5 @@
 @endauth
 </div>@endif</header>
 {{ $slot }}
+<div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
 </body></html>

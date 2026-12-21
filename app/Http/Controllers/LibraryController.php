@@ -21,7 +21,25 @@ final class LibraryController extends Controller
             ->orderByDesc('mine.saved_at')->orderByDesc('mine.scholarship_id')
             ->simplePaginate(10, ['entry.id', 'entry.slug', 'entry.title', 'entry.provider', 'entry.deadline', 'entry.availability'], 'page', $page);
 
-        return response()->view('library', compact('items'))->header('Cache-Control', 'private, no-store');
+        $tracking = DB::table('tracked_applications')->where('user_id', $request->user()->id)->whereNull('removed_at')->whereIn('scholarship_id', array_column($items->items(), 'id'))->pluck('scholarship_id');
+
+        return response()->view('library', compact('items', 'tracking'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function follow(Request $request, Catalog $catalog, string $slug)
+    {
+        $id = $catalog->forSlug($slug)->value('provider_id');
+        abort_unless($id, 404);
+        $request->validate(['action' => 'required|in:follow,unfollow']);
+        $key = ['user_id' => $request->user()->id, 'provider_id' => $id];
+        $follow = $request->input('action') === 'follow';
+        if ($follow) {
+            DB::table('provider_follows')->insertOrIgnore($key);
+        } else {
+            DB::table('provider_follows')->where($key)->delete();
+        }
+
+        return $request->expectsJson() ? response()->json(['message' => $follow ? 'Following provider.' : 'Provider unfollowed.']) : back();
     }
 
     public function add(Request $request, Catalog $catalog, string $slug)
@@ -30,7 +48,7 @@ final class LibraryController extends Controller
         abort_unless($id, 404);
         DB::table('saved_scholarships')->insertOrIgnore(['user_id' => $request->user()->id, 'scholarship_id' => $id]);
 
-        return redirect()->route('details', $slug);
+        return $request->expectsJson() ? response()->json(['message' => 'Scholarship saved.']) : redirect()->route('details', $slug);
     }
 
     public function remove(Request $request, int $id)
@@ -39,6 +57,6 @@ final class LibraryController extends Controller
         $request->validate(['confirm' => 'accepted']);
         DB::table('saved_scholarships')->where('user_id', $request->user()->id)->where('scholarship_id', $id)->delete();
 
-        return redirect()->route('saved');
+        return $request->expectsJson() ? response()->json(['message' => 'Scholarship removed from Saved.']) : redirect()->route('saved');
     }
 }

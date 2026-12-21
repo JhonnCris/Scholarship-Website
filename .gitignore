@@ -1,6 +1,17 @@
 .env*
+!.env.example
 /vendor
 /node_modules
 /storage
 /bootstrap/cache
+/test-results
+/public/build
+/public/storage
 *.log
+*.dpapi
+*.key
+*.dump
+.phpunit.result.cache
+seed-qa.php
+start-qa.sh
+render.yaml

@@ -79,7 +79,7 @@ $mailReady = \App\Identity\MailjetTransport::available();
 @if($page==='register')
 <div class="consent">
     <input type="checkbox" id="terms" name="terms" value="1" required aria-labelledby="consent-text" @checked(old('terms'))>
-    <span id="consent-text"><label for="terms">I agree to the</label> <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms and Conditions</a> and acknowledge the <a href="{{ route('privacy.notice') }}" target="_blank" rel="noopener">Privacy Notice</a>.</span>
+    <span id="consent-text"><label for="terms">I agree to the</label> <a href="{{ route('terms') }}" data-dialog="terms-doc" target="_blank" rel="noopener">Terms and Conditions</a> and acknowledge the <a href="{{ route('privacy.notice') }}" data-dialog="privacy-doc" target="_blank" rel="noopener">Privacy Notice</a>.</span>
 </div>
 @error('terms')<x-state type="error">{{ $message }}</x-state>@enderror
 @endif
@@ -101,14 +101,26 @@ $mailReady = \App\Identity\MailjetTransport::available();
 @if(!$mailReady)
 <p class="qa-hint">Email is paused. Your account is saved. Sign in again when delivery resumes to request a new link.</p>
 @else
-<form class="stack" action="{{ route('verification.send') }}" method="post">@csrf<x-button type="submit">Resend email</x-button></form>
+<p class="muted">Check Spam or Junk for “Verify your IskoLink email”. If the link expires, request a new one below.</p>
+<form data-resend class="stack" action="{{ route('verification.send') }}" method="post">@csrf<x-button type="submit">Resend email</x-button></form>
 @endif
 <x-button data-dialog="logout" secondary>Sign out</x-button>
 @include('logout')
 @endif
+@if(in_array($page,['login','forgot','verify'])) @include('support-contact') @endif
 @if(session('inbox'))
 <x-dialog id="inbox" title="Check your inbox"><p>If an account exists for that email, a reset link will be sent.</p>
 <x-dialog-actions><a class="btn" href="{{ route('login') }}">Back to sign in</a></x-dialog-actions></x-dialog>
+@endif
+@if($page==='register')
+@foreach(['terms-doc'=>'Terms and Conditions','privacy-doc'=>'Privacy Notice'] as $id=>$name)
+<x-dialog :id="$id" :title="$name">
+    <div class="legal-body" tabindex="0" role="region" aria-label="{{ $name }}">
+    @include('legal-text',['terms'=>$id==='terms-doc','embedded'=>true])
+    </div>
+    <div class="dialog-actions"><x-button data-dismiss>Back to registration</x-button></div>
+</x-dialog>
+@endforeach
 @endif
 </main>
 </body></html>

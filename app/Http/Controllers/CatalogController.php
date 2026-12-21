@@ -106,19 +106,19 @@ final class CatalogController extends Controller
         $reasons = $item->reasons;
         $requirements = DB::table('revision_requirements')->where('revision_id', $item->revision_id)->orderBy('requirement')->pluck('requirement');
         $links = [];
-        foreach (['source', 'application', 'contact'] as $purpose) {
-            $link = $this->outbound->approved($item, $purpose);
-            if ($link) {
-                $links[$purpose] = ['host' => $link->host, 'id' => $link->id, 'version' => $link->version, 'checked' => $link->checked,
-                    'messenger' => (bool) preg_match('~^https://m\.me/[A-Za-z0-9_.-]+/?$~D', $link->url)];
-            }
+        foreach ($this->outbound->links($item) as $purpose => $link) {
+            $links[$purpose] = ['host' => $link->host, 'id' => $link->id, 'version' => $link->version, 'checked' => $link->checked,
+                'messenger' => (bool) preg_match('~^https://m\.me/[A-Za-z0-9_.-]+/?$~D', $link->url)];
         }
 
         $student = $request->user()?->hasVerifiedEmail() && $request->user()->hasPermission('manage-own-profile');
         $owner = ['user_id' => $request->user()?->id, 'scholarship_id' => $item->id];
         $saved = $student && DB::table('saved_scholarships')->where($owner)->exists();
 
-        return view('details', compact('saved', 'item', 'filters', 'assessment', 'reasons', 'requirements', 'links'));
+        $following = $student && DB::table('provider_follows')->where(['user_id' => $request->user()->id, 'provider_id' => $item->provider_id])->exists();
+        $tracked = $student && DB::table('tracked_applications')->where($owner)->whereNull('removed_at')->exists();
+
+        return view('details', compact('following', 'tracked', 'saved', 'item', 'filters', 'assessment', 'reasons', 'requirements', 'links'));
     }
 
     public function leave(Request $request, string $slug, string $purpose, int $id)
