@@ -5,6 +5,7 @@ return [
     'owwa-xi-edsp2' => [
         'provider' => 'OWWA Regional Welfare Office XI',
         'title' => 'Education for Development Scholarship · Category 2',
+        'instructions' => 'The cited intake used the OWWA scholarship portal. Verify the category and cycle before preparing documents.',
         'cycle' => '2025 Davao call',
         'url' => 'https://pia.gov.ph/news/owwa-opens-scholarship-for-ofw-dependents/',
         'area' => 'Davao Region',
@@ -34,6 +35,8 @@ return [
     'sm-college' => [
         'provider' => 'SM Foundation',
         'title' => 'SM College Scholarship',
+        'instructions' => 'Use the application route on the SM Foundation announcement during the intake. Check your exact province first. A region match alone does not establish eligibility.',
+        'regions' => ['NCR', 'CAR', 'I', 'II', 'III', 'IV-A', 'MIMAROPA', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'NIR'],
         'cycle' => 'January 2027',
         'url' => 'https://www.sm-foundation.org/what_we_do/college-scholarship-program/',
         'area' => 'Selected provinces including Davao del Norte and Davao del Sur',
@@ -58,6 +61,7 @@ return [
     'dost-undergrad' => [
         'provider' => 'DOST Science Education Institute',
         'title' => 'DOST S&T Undergraduate Scholarships',
+        'instructions' => 'The cited intake used the DOST-SEI online application process. Confirm the intake year with DOST-SEI.',
         'cycle' => '2027 intake',
         'url' => 'https://pia.gov.ph/news/dost-opens-27-undergrad-scholarship-applications-empowers-next-generation-of-filipino-scientists/',
         'area' => 'Nationwide',
@@ -72,6 +76,7 @@ return [
     'ched-bpmsp' => [
         'provider' => 'CHED UniFAST',
         'title' => 'Bagong Pilipinas Merit Scholarship · Higher education',
+        'instructions' => 'Check the higher education track on the official BPMS portal. Confirm the cycle and participating institution.',
         'cycle' => '2026 call',
         'url' => 'https://pia.gov.ph/news/ched-unifast-urges-incoming-college-students-to-apply-for-the-bagong-pilipinas-merit-scholarship-program/',
         'area' => 'Nationwide',
@@ -86,6 +91,7 @@ return [
     'owwa-edsp' => [
         'provider' => 'Overseas Workers Welfare Administration',
         'title' => 'Education for Development Scholarship · Category 1',
+        'instructions' => 'The cited intake used the OWWA scholarship portal. Confirm Category 1 and the school year with OWWA.',
         'cycle' => '2026–27',
         'url' => 'https://pia.gov.ph/news/owwa-offers-p60k-yearly-aid-to-ofws-students/',
         'area' => 'Nationwide',

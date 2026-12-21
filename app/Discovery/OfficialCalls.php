@@ -44,6 +44,9 @@ final class OfficialCalls
         $fields = ['Program ID' => $key, 'Title' => $call['title'], 'Cycle' => $call['cycle'],
             'Description' => $call['area'].'. '.$call['eligibility'], 'Eligibility' => $call['eligibility'],
             'Benefits' => $call['benefits'], 'Deadline' => $call['deadline']];
+        if (isset($call['instructions'])) {
+            $fields['Instructions'] = $call['instructions'];
+        }
         if (isset($call['opens'])) {
             $fields['Open'] = 'yes';
         }
@@ -59,6 +62,17 @@ final class OfficialCalls
     {
         $level = DB::table('education_levels')->where('name', $call['level'])->sole()->id;
         DB::table('revision_levels')->insert(['revision_id' => $id, 'value_id' => $level]);
+        // Only infer categories that follow directly from the reviewed provider type.
+        $category = match ($call['type']) {
+            'Government agency' => 'Government',
+            'Foundation' => 'Private foundations',
+            'Local government' => 'Local government',
+            default => null,
+        };
+        if ($category !== null) {
+            $categoryId = DB::table('scholarship_categories')->where('name', $category)->sole()->id;
+            DB::table('revision_categories')->insert(['revision_id' => $id, 'value_id' => $categoryId]);
+        }
         $regions = DB::table('regions');
         if ($call['area'] === 'Nationwide' || isset($call['regions'])) {
             if (isset($call['regions'])) {

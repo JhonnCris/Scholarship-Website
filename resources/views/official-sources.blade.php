@@ -51,6 +51,7 @@
         <p>{{ $call['eligibility'] }}</p>
         <p class="muted">Research check · December 21, 2026. Confirm requirements, costs and destination before submission.</p>
         @if(isset($call['opens']))<p>Opening date · {{ $call['opens'] }}</p>@endif
+        @isset($call['instructions'])<p>Application route · {{ $call['instructions'] }}</p>@endisset
         <p class="muted">{{ $call['terms'] }}</p>
         @if(!isset($eligible[$key]))
             <strong>On hold · {{ parse_url($call['url'],PHP_URL_HOST) }}</strong>

@@ -59,6 +59,7 @@ final class OfficialCallsTest extends TestCase
             $input = app(StoredAnnouncement::class)->transcription($fields['transcription']);
             self::assertSame($draft['deadline'], $input['deadline']);
             self::assertSame($key, $input['identifier']);
+            self::assertSame($draft['instructions'], $input['instructions']);
             $this->assertDatabaseMissing('scholarship_providers', ['registry_key' => 'official-'.$key]);
         }
     }
@@ -69,6 +70,8 @@ final class OfficialCallsTest extends TestCase
         $call = ['provider' => 'Fixture foundation', 'title' => 'Fixture entry award', 'area' => 'Selected locations', 'cycle' => 'test',
             'url' => 'https://official.example.test/award', 'benefits' => 'Tuition', 'eligibility' => 'Entry students only', 'entry' => true,
             'level' => 'Senior high school', 'type' => 'Foundation', 'terms' => 'Local test fixture only', 'opens' => $now->toDateString(), 'deadline' => $now->toDateString()];
+        $call['regions'] = ['XI'];
+        $call['instructions'] = 'Check the sample provider intake.';
         config(['official_calls' => ['sample' => $call]]);
         $fake = $this->mock(PublicTransport::class);
         $fake->shouldReceive('get')->once()->with($call['url'], $call['url'], 0)->andReturn(['status' => 200]);
@@ -99,6 +102,13 @@ final class OfficialCallsTest extends TestCase
         $this->asStaff($second);
         $this->post($review, $publish)->assertRedirect()->assertSessionHasNoErrors();
         $listing = app(Catalog::class)->visible()->where('revision_id', $rev->id)->sole();
+        $foundation = DB::table('scholarship_categories')->where('name', 'Private foundations')->sole()->id;
+        $government = DB::table('scholarship_categories')->where('name', 'Government')->sole()->id;
+        $this->get('/search?q=Fixture&categories[]='.$foundation)->assertOk()->assertSee($call['title']);
+        $this->get('/search?categories[]='.$government)->assertOk()->assertDontSee($call['title']);
+        $davao = DB::table('regions')->where('name', 'XI')->sole()->id;
+        $this->get('/search?regions[]='.$davao)->assertOk()->assertSee($call['title']);
+        $this->get('/')->assertOk()->assertSee($call['title']);
         $this->get('/search?status[]=upcoming')->assertSee($call['title']);
         $this->get('/search?status[]=open')->assertDontSee($call['title']);
         $this->get('/scholarships/'.$listing->slug)->assertSee('Upcoming')->assertDontSee('Apply with provider');
@@ -112,6 +122,9 @@ final class OfficialCallsTest extends TestCase
         $this->actingAs($student)->get('/search?matches=1')->assertOk()->assertDontSee($call['title']);
         DB::table('student_profiles')->where('user_id', $student->id)->update(['year_level' => null, 'education_level_id' => DB::table('education_levels')->where('name', 'Senior high school')->value('id')]);
         $this->get('/search?matches=1')->assertOk()->assertSee($call['title']);
+        $this->get('/scholarships/'.$listing->slug)->assertOk()->assertSee($call['instructions']);
+        $this->post('/save/'.$listing->slug)->assertRedirect();
+        $this->get('/saved')->assertOk()->assertSee($call['title']);
         $this->travelTo($now->copy()->addDay()->startOfDay()->utc());
         $this->get('/search?status[]=open')->assertDontSee($call['title']);
         $this->get('/search?matches=1')->assertDontSee($call['title']);
