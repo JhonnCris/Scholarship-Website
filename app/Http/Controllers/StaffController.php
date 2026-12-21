@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Discovery\ReviewAlerts;
 use App\Identity\AccountRestrictions;
 use App\Identity\StaffSecurity;
 use App\Operations;
@@ -75,7 +76,7 @@ final class StaffController extends Controller
             }
         }
 
-        return view('staff', ['accounts' => $accounts, 'events' => DB::table('staff_events')->where('target_id', $user->id)
+        return view('staff', ['alerts' => ReviewAlerts::pending($user->id), 'accounts' => $accounts, 'events' => DB::table('staff_events')->where('target_id', $user->id)
             ->orderByDesc('id')->limit(10)->get()]);
     }
 }

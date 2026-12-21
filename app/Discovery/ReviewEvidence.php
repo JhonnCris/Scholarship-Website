@@ -30,18 +30,32 @@ final class ReviewEvidence
     public static function correct(object $revision, int $action, string $field, string $text): int
     {
         $source = DB::table('source_snapshots')->where('id', $revision->snapshot_id)->value('passage');
-        if (! str_contains($source, $text) || $text === $revision->$field) {
+        if (! in_array($field, ['title', 'summary', 'description', 'benefits', 'instructions', 'eligibility', 'opens_on', 'deadline_date'], true)
+            || Collection::suspicious($text) || trim($text) === '' || mb_strlen($text) > 3000
+            || ! str_contains($source, $text) || $text === $revision->$field) {
             throw ValidationException::withMessages(['correction' => 'Use a different exact passage from the official snapshot.']);
         }
         $row = (array) DB::table('scholarship_revisions')->where('id', $revision->id)->first();
         unset($row['id']);
+        if (in_array($field, ['opens_on', 'deadline_date'], true)) {
+            validator(['date' => $text], ['date' => 'required|date_format:Y-m-d'])->validate();
+            if ($row['deadline_at'] !== null ||
+                ($field === 'opens_on' && $row['deadline_date'] && $text > $row['deadline_date']) ||
+                ($field === 'deadline_date' && $row['opens_on'] && $text < $row['opens_on'])) {
+                throw ValidationException::withMessages(['correction' => 'Check the application window. Preserve precise deadlines.']);
+            }
+        }
         $row[$field] = $text;
         $row['revision_number']++;
         $row['created_at'] = now('UTC')->toIso8601String();
         $row['reason'] = 'Extraction correction';
         $id = DB::table('scholarship_revisions')->insertGetId($row);
         DB::table('extraction_corrections')->insert(['revision_id' => $id, 'action_id' => $action]);
-        foreach (['revision_requirements', 'revision_levels', 'revision_categories', 'revision_regions', 'eligibility_rules', 'scholarship_links'] as $table) {
+        foreach (['revision_requirements', 'revision_levels', 'revision_categories', 'revision_regions', 'revision_programs', 'revision_coverage', 'eligibility_rules', 'scholarship_links'] as $table) {
+            // An eligibility correction invalidates the old machine-readable criteria.
+            if ($field === 'eligibility' && in_array($table, ['revision_programs', 'revision_regions', 'revision_levels', 'eligibility_rules'], true)) {
+                continue;
+            }
             $query = DB::table($table)->where('revision_id', $revision->id);
             if ($table === 'eligibility_rules') {
                 $query->orderBy('node');
@@ -54,6 +68,11 @@ final class ReviewEvidence
                 }
                 DB::table($table)->insert($copy);
             }
+        }
+
+        $origin = DB::table('extracted_candidates')->where('revision_id', $revision->id)->first();
+        if ($origin) {
+            DB::table('extracted_candidates')->insert(['revision_id' => $id] + (array) $origin);
         }
 
         return $id;

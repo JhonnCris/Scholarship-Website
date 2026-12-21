@@ -9,7 +9,7 @@
                 <p class="muted">{{ $item->provider }}</p>
             </div>
             <div class="row spread award-actions">
-                <p class="row"><x-icon name="calendar-blank" size="20"/><span>{{ ucfirst($item->availability) }} · Deadline {{ $item->deadline_at ? Illuminate\Support\Carbon::parse($item->deadline_at)->tz('Asia/Manila')->format('M j, Y H:i').' PHT' : ($item->deadline ? Illuminate\Support\Carbon::parse($item->deadline)->format('M j, Y') : 'not confirmed') }}</span></p>
+                <p class="row"><x-icon name="calendar-blank" size="20"/><span>{{ ucfirst($item->availability) }}@if($item->availability==='upcoming' && $item->opens_on) · Opens {{ Illuminate\Support\Carbon::parse($item->opens_on)->format('M j, Y') }}@endif · Deadline {{ $item->deadline_at ? Illuminate\Support\Carbon::parse($item->deadline_at)->tz('Asia/Manila')->format('M j, Y H:i').' PHT' : ($item->deadline ? Illuminate\Support\Carbon::parse($item->deadline)->format('M j, Y') : 'not confirmed') }}</span></p>
                 @include('library-actions')
             </div>
             <section>
@@ -57,8 +57,11 @@
                 @if(auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
                 <form data-inline method="post" action="{{ route('provider.follow',$item->slug) }}">@csrf<x-button secondary type="submit" name="action" :value="$following?'unfollow':'follow'">{{ $following?'Unfollow provider':'Follow provider' }}</x-button></form>
                 @endif
-                <p>{{ $item->method==='human'?'Reviewed by a person':'Automatically verified' }} · {{ Illuminate\Support\Carbon::parse($item->checked_at)->tz('Asia/Manila')->format('M j, Y') }}</p>
+                <p>{{ match ($item->method) {'human'=>'Reviewed by a person', 'owner'=>'Official announcement checked', default=>'Automatically verified'} }} · {{ Illuminate\Support\Carbon::parse($item->checked_at)->tz('Asia/Manila')->format('M j, Y') }}</p>
             </div>
+            @if($item->method==='owner' && !isset($links['source']))
+                <p class="muted">Official notice on {{ parse_url($item->evidence_url,PHP_URL_HOST) }}. The link is unavailable until the next successful check.</p>
+            @endif
             @if(!isset($links['source']) && !isset($links['application']) && $item->availability==='open')
                 <div class="link-note"><h3>Links unavailable</h3><p>{{ str_starts_with($item->title,'DEMO ·')?'This sample has no live application.':'No current source or application link passed the safety checks. Check back later.' }}</p></div>
             @else
@@ -80,7 +83,7 @@
                 <input type="hidden" name="host" value="{{ $link['host'] }}">
                 <x-dialog-actions><x-button type="submit" name="confirm" value="1">Continue to {{ $link['host'] }}</x-button></x-dialog-actions>
                 </form></x-dialog>
-                @elseif($purpose!=='contact')
+                @elseif($purpose!=='contact' && $item->method!=='owner')
                 <p>{{ ucfirst($purpose) }} link unavailable. {{ $purpose==='application' && $item->availability!=='open'?'Applications are not confirmed open.':'A current link check is required.' }}</p>
                 @endif
                 @endforeach

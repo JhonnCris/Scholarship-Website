@@ -50,7 +50,19 @@ final class Collection
                 return 'blocked';
             }
             if (config('discovery.official')) {
-                abort_unless($citation && ! $fetch && $trigger === 'manual', 403);
+                // A transcription grant never authorizes the scheduler to contact its URL.
+                if ($fetch) {
+                    if (config('discovery.directory_only') || $permission->automatic
+                        || ! str_starts_with($provider->registry_key, 'owner-')
+                        || ! in_array($source->official_url, array_column(config('initial_scholarships', []), 'url'), true)
+                        || mb_strlen(trim($permission->permission_evidence)) < 25
+                        || ! in_array($trigger, ['manual', 'scheduled'], true)
+                        || ! in_array($permission->method, ['html', 'structured', 'rss'], true)) {
+                        return 'blocked';
+                    }
+                } else {
+                    abort_unless($citation && $trigger === 'manual', 403);
+                }
             }
             if ($fetch && ($permission->access_mode !== 'fetch' || ! config('discovery.collection_enabled'))) {
                 return 'blocked';
@@ -153,9 +165,16 @@ final class Collection
     private function candidate(object $source, object $snapshot, array $data, string $adapter): string
     {
         $official = config('discovery.official');
-        if ($official) {
+        $call = null;
+        if ($official && $adapter === 'transcription-v1') {
             $call = OfficialCalls::eligible()[$data['identifier']] ?? null;
             abort_unless($call && $call['url'] === $source->official_url && $call['cycle'] === $data['cycle'], 409);
+        }
+        if ($official && $adapter !== 'transcription-v1' && DB::table('scholarship_revisions as r')
+            ->join('source_snapshots as snap', 'snap.id', '=', 'r.snapshot_id')->where('snap.source_id', $source->id)
+            ->where('r.reason', InitialCatalog::ACTION)->whereRaw('lower(trim(r.title))=lower(trim(?))', [$data['name']])
+            ->where('r.deadline_date', $data['deadline'] ?? null)->exists()) {
+            return 'duplicate';
         }
         $identity = ['provider_id' => $source->provider_id, 'program_key' => strtolower($data['identifier'])];
         DB::table('scholarship_programs')->insertOrIgnore($identity);
@@ -182,9 +201,15 @@ final class Collection
         $id = DB::table('scholarship_revisions')->insertGetId(['scholarship_id' => $cycle->id, 'revision_number' => ($last->revision_number ?? 0) + 1, 'snapshot_id' => $snapshot->id,
             'title' => $data['name'], 'description' => $data['description'], 'summary' => mb_substr($data['description'], 0, 240),
             'benefits' => $data['benefits'] ?? null, 'eligibility' => $data['eligibility'] ?? null, 'instructions' => $data['instructions'] ?? null,
-            'opens_on' => $call['opens'] ?? null, 'confirmed_open' => $data['open'] ?? null, 'deadline_date' => $data['deadline'] ?? null, 'reason' => 'Stored source extraction', 'created_at' => now('UTC')->toIso8601String()]);
-        if ($official) {
+            'opens_on' => $call['opens'] ?? $data['opens'] ?? null, 'confirmed_open' => $data['open'] ?? null, 'deadline_date' => $data['deadline'] ?? null, 'reason' => 'Stored source extraction', 'created_at' => now('UTC')->toIso8601String()]);
+        if ($call) {
             OfficialCalls::classify($id, $call);
+        } elseif ($official) {
+            $type = DB::table('scholarship_providers as p')->join('provider_types as t', 't.id', '=', 'p.provider_type_id')->where('p.id', $source->provider_id)->value('t.name');
+            $label = InitialCatalog::category($type);
+            if ($label) {
+                DB::table('revision_categories')->insert(['revision_id' => $id, 'value_id' => DB::table('scholarship_categories')->where('name', $label)->sole()->id]);
+            }
         }
         DB::table('candidate_fingerprints')->insert(['revision_id' => $id, 'digest' => $digest]);
         foreach ($data['requirements'] ?? [] as $requirement) {
@@ -199,15 +224,24 @@ final class Collection
             ->join('scholarship_programs as g', 'g.id', '=', 's.program_id')->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
             ->where('r.id', $id)->whereExists(fn ($q) => Suppression::active($q))->exists();
         $text = implode("\n", [$data['name'], $data['cycle'], $data['description'], $data['eligibility'] ?? '', $data['instructions'] ?? '', $data['benefits'] ?? '', ...($data['requirements'] ?? [])]);
-        $text = preg_replace('/\b(?:no (?:application|processing) fee|never share your (?:otp|password))\b/iu', '', $text);
-        $demand = preg_match('/\b(?:pay|deposit|transfer|remit|send|wire)\b.{0,40}(?:₱|\b(?:php|pesos?|gcash|maya|money|cash|payment|funds?|bank account)\b)|\b(?:payment|deposit)\s+(?:required|instructions?)\b/iu', $text);
-        if ($demand || preg_match('/\b(?:(?:application|processing|registration|reservation|release|verification|claim)\s+fees?|(?:send|provide|enter|share|submit|disclose)\s+(?:your\s+)?(?:bank(?:ing)?\s+(?:password|credentials|pin)|(?:account |login |email )?(?:credentials|password)|otp|one[- ]time (?:password|code|pin)))\b/iu', $text)) {
+        if (self::suspicious($text)) {
             DB::table('scholarship_risk_findings')->insert(['scholarship_id' => $cycle->id, 'reason' => 'Possible fee or credential request in source evidence', 'severity' => 'blocking', 'detected_at' => now()]);
             $blocked = true;
         }
         $decision = $blocked ? Decision::Blocked : (! isset($data['deadline'],$data['benefits'],$data['eligibility']) ? Decision::Insufficient : Decision::Review);
         DB::table('extracted_candidates')->insert(['revision_id' => $id, 'adapter_version' => $adapter, 'decision' => $decision->value]);
+        // No publication_state row means pending. A changed source must never replace
+        // the published revision until a staff member has reviewed the change.
+        ReviewAlerts::notify($id);
 
         return $blocked ? 'blocked' : 'review';
+    }
+
+    public static function suspicious(string $text): bool
+    {
+        $text = preg_replace('/\b(?:no (?:application|processing) fee|never share your (?:otp|password))\b/iu', '', $text);
+        $demand = preg_match('/\b(?:pay|deposit|transfer|remit|send|wire)\b.{0,40}(?:₱|\b(?:php|pesos?|gcash|maya|money|cash|payment|funds?|bank account)\b)|\b(?:payment|deposit)\s+(?:required|instructions?)\b/iu', $text);
+
+        return (bool) ($demand || preg_match('/\b(?:(?:application|processing|registration|reservation|release|verification|claim)\s+fees?|(?:send|provide|enter|share|submit|disclose)\s+(?:your\s+)?(?:bank(?:ing)?\s+(?:password|credentials|pin)|(?:account |login |email )?(?:credentials|password)|otp|one[- ]time (?:password|code|pin)))\b/iu', $text));
     }
 }

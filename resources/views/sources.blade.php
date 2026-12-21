@@ -27,7 +27,7 @@
 <label>Transcribed fields<textarea name="transcription" rows="10" required maxlength="12000" placeholder="Title: …&#10;Program ID: …&#10;Cycle: …&#10;Description: …&#10;Eligibility: …&#10;Benefits: …&#10;Open: yes/no&#10;Deadline: YYYY-MM-DD&#10;Requirement: …&#10;Application URL: https://…"></textarea></label>
 <p>Use one field per line. Repeat Requirement for each item. Leave out missing facts.</p>
 <label><input type="checkbox" name="confirm" value="1" required>I checked the cited original and have permission to transcribe it.</label>
-<x-button type="submit">Submit for independent review</x-button></form>
+<x-button type="submit">Submit for review</x-button></form>
 @else
 <form method="post" action="{{ route('replay',$row->id) }}">@csrf<x-button type="submit" name="confirm" value="1">Reprocess stored evidence</x-button></form>
 @if($row->access_mode==='fetch' && config('discovery.collection_enabled'))
@@ -36,9 +36,9 @@
 @endif
 @endif
 @if($row->proposal)<p>{{ $row->permission_evidence }}</p><p>{{ $row->method }} · {{ $row->access_mode }} · {{ $row->access_mode==='fetch'?'Every '.$row->interval_minutes.' minutes':'Manual review' }} · Expires {{ $row->expires_at }}</p>
-@if(!$row->approved_at && !$row->automatic && in_array($row->method,['structured','html','rss','transcription']) && $row->requested_by!==auth()->id())
+@if(!$row->approved_at && !$row->automatic && in_array($row->method,['structured','html','rss','transcription']))
 <form method="post" class="stack">@csrf<input type="hidden" name="id" value="{{ $row->id }}"><input type="hidden" name="proposal" value="{{ $row->proposal }}">
-<label class="row"><input type="checkbox" name="confirm" value="1" required>I independently verified identity, evidence, access terms and scope.</label>
+<label class="row"><input type="checkbox" name="confirm" value="1" required>I verified identity, evidence, access terms and scope.</label>
 <x-button type="submit" name="action" value="approve">Approve source</x-button></form>@endif
 @endif
 <form method="post" class="stack">@csrf<input type="hidden" name="id" value="{{ $row->id }}">

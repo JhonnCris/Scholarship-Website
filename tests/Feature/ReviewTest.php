@@ -187,7 +187,7 @@ final class ReviewTest extends TestCase
         }
     }
 
-    public function test_source_request_requires_distinct_approval_and_suspension_hides_listings(): void
+    public function test_source_request_requires_current_proposal_and_suspension_hides_listings(): void
     {
         $this->staff('reviewer');
         $this->get('/admin/sources')->assertForbidden();
@@ -200,8 +200,7 @@ final class ReviewTest extends TestCase
         $base = ['id' => $id, 'confirm' => 1];
         $this->post('/admin/sources', $base + ['action' => 'request', 'evidence' => 'Synthetic evidence of scope', 'method' => 'structured', 'interval' => 120])->assertRedirect();
         $approval = $base + ['action' => 'approve', 'proposal' => DB::table('source_requests')->where('source_id', $id)->value('id')];
-        $this->post('/admin/sources', $approval)->assertForbidden();
-        $this->staff('administrator');
+        $this->post('/admin/sources', ['proposal' => $approval['proposal'] + 1] + $approval)->assertStatus(409);
         $this->post('/admin/sources', $approval)->assertRedirect();
         $this->assertDatabaseHas('scholarship_sources', ['id' => $id, 'approval' => 'approved']);
         $this->post('/admin/sources', ['id' => $this->fixture['source'], 'confirm' => 1, 'action' => 'suspend', 'evidence' => 'Testing emergency suspension'])->assertRedirect();
@@ -229,7 +228,7 @@ final class ReviewTest extends TestCase
         $this->get('/scholarships/control-sample')->assertNotFound();
         $state->update(['status' => 'archived']);
         $this->post($this->path, $this->form('request'))->assertRedirect();
-        $this->post($this->path, $this->form('restore'))->assertForbidden();
+        $this->post($this->path, $this->form('restore'))->assertStatus(409);
         $this->staff('administrator');
         $this->post($this->path, $this->form('restore'))->assertStatus(409);
         self::assertSame('archived', $state->value('status'));
@@ -255,7 +254,7 @@ final class ReviewTest extends TestCase
         $this->get('/scholarships/control-sample')->assertOk()->assertDontSee('Internal evidence only');
     }
 
-    public function test_authorized_pdf_citation_has_evidence_and_needs_independent_review(): void
+    public function test_authorized_pdf_citation_has_evidence_and_needs_current_source_destination(): void
     {
         $this->staff('administrator');
         $source = $this->fixture['source'];
@@ -280,7 +279,7 @@ final class ReviewTest extends TestCase
         $record = DB::table('scholarship_revisions')->where('title', 'Test PDF award')->sole();
         $this->path = '/admin/reviews/'.$record->id;
         $this->get($this->path)->assertOk()->assertSee('Page 4')->assertSee($data['evidence']);
-        $this->post($this->path, $this->form('publish'))->assertForbidden();
+        $this->post($this->path, $this->form('publish'))->assertStatus(409);
         $this->assertDatabaseMissing('publication_state', ['scholarship_id' => $record->scholarship_id]);
         $link = DB::table('scholarship_links')->where('revision_id', $record->id)->sole();
         config(['discovery.collection_enabled' => true, 'discovery.monitor_urls' => [$link->original_url]]);

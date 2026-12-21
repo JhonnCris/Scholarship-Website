@@ -95,7 +95,7 @@ final class StoredAnnouncement implements DiscoveryAdapter
 
     private function labelled(string $text): array
     {
-        $fields = ['open' => 'open', 'title' => 'name', 'program id' => 'identifier', 'cycle' => 'cycle', 'description' => 'description', 'deadline' => 'deadline', 'instructions' => 'instructions', 'benefits' => 'benefits', 'eligibility' => 'eligibility', 'application url' => 'applicationUrl'];
+        $fields = ['open' => 'open', 'opens' => 'opens', 'title' => 'name', 'program id' => 'identifier', 'cycle' => 'cycle', 'description' => 'description', 'deadline' => 'deadline', 'instructions' => 'instructions', 'benefits' => 'benefits', 'eligibility' => 'eligibility', 'application url' => 'applicationUrl'];
         $row = ['@type' => 'Scholarship'];
         foreach (preg_split('/\R/u', $text) as $line) {
             if (! str_contains($line, ':')) {
@@ -129,11 +129,15 @@ final class StoredAnnouncement implements DiscoveryAdapter
             'benefits' => 'nullable|string|max:6000', 'eligibility' => 'nullable|string|max:6000', 'instructions' => 'nullable|string|max:6000',
             'open' => 'sometimes|boolean', 'deadline' => 'nullable|date_format:Y-m-d', 'requirements' => 'array|list|max:80', 'requirements.*' => 'required|string|max:500|distinct',
             'applicationUrl' => 'nullable|string|max:1500',
+            'opens' => 'nullable|date_format:Y-m-d',
         ]);
         if ($valid->fails()) {
             throw new \UnexpectedValueException('Unsupported or inconsistent fields');
         }
         $v = $valid->validated();
+        if (isset($v['opens'], $v['deadline']) && $v['opens'] > $v['deadline']) {
+            throw new \UnexpectedValueException('Inconsistent announcement dates');
+        }
         $v['cycle'] = trim($v['cycle']);
         foreach (array_merge(array_values($v), $v['requirements'] ?? []) as $field) {
             if (is_string($field) && str_contains($field, "\0")) {

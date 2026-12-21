@@ -59,7 +59,8 @@
 <div class="row spread">
 <h2>Search results</h2>
 <x-button secondary class="filter-toggle" data-dialog="filters"><x-icon name="sliders-horizontal" size="16"/>Filters</x-button>
-<select name="sort" aria-label="Sort results">@foreach(['newest'=>'Newest','deadline'=>'Nearest deadline','relevance'=>'Relevance','updated'=>'Recently updated'] as $key=>$label)
+<select name="sort" aria-label="Sort results">@if(config('discovery.official'))<option value="" @selected(empty($filters['sort']))>Open first</option>@endif
+@foreach(['newest'=>'Newest','deadline'=>'Nearest deadline','relevance'=>'Relevance','updated'=>'Recently updated'] as $key=>$label)
 <option value="{{ $key }}" @selected(($filters['sort']??'')===$key)>{{ $label }}</option>@endforeach</select>
 </div>
 @forelse($items as $item)

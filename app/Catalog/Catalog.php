@@ -2,6 +2,7 @@
 
 namespace App\Catalog;
 
+use App\Discovery\InitialCatalog;
 use App\Discovery\OfficialCalls;
 use App\Discovery\Suppression;
 use Illuminate\Database\Query\Builder;
@@ -14,7 +15,7 @@ final class Catalog
     public const FILTERS = ['levels' => 'education_levels', 'categories' => 'scholarship_categories',
         'regions' => 'regions'];
 
-    public function visible(bool $search = false, bool $recent = false): Builder
+    public static function availability(): array
     {
         $now = now('UTC')->format('Y-m-d H:i:sP');
         $today = now('Asia/Manila')->toDateString();
@@ -22,6 +23,15 @@ final class Catalog
         $availability = "CASE WHEN r.deadline_date < ?::date OR r.deadline_at <= ?::timestamptz OR r.confirmed_open=false THEN 'closed'
           WHEN r.opens_on > ?::date THEN 'upcoming'
           WHEN r.confirmed_open AND $deadline IS NOT NULL THEN 'open' ELSE 'unknown' END";
+
+        return [$availability, [$today, $now, $today]];
+    }
+
+    public function visible(bool $search = false, bool $recent = false): Builder
+    {
+        $now = now('UTC')->format('Y-m-d H:i:sP');
+        [$availability, $bindings] = self::availability();
+        $deadline = "coalesce(r.deadline_date,(r.deadline_at AT TIME ZONE 'Asia/Manila')::date)";
         $publications = DB::table('publication_state as pub');
         if (config('discovery.directory_only')) {
             // Fail closed for every database listing, including old direct and outbound URLs.
@@ -62,40 +72,49 @@ final class Catalog
             ->whereNotExists(fn ($q) => Suppression::active($q))
             ->whereNotExists(fn ($q) => $q->from('scholarship_risk_findings')->whereColumn('scholarship_id', 's.id')->whereNull('resolved_at')->where('severity', 'blocking'))
             ->whereNotExists(fn ($q) => $q->from('scholarship_links')->whereColumn('revision_id', 'r.id')->whereIn('health', ['blocked', 'suspicious']))
-            ->select('s.id', 's.slug', 's.cycle', 'r.id as revision_id', 'r.revision_number', 'r.title', 'r.description', 'r.summary',
-                'r.benefits', 'r.eligibility', 'r.instructions', 'r.deadline_at', 'r.created_at', 'pub.published_at',
+            ->select('s.id', 's.slug', 's.cycle', 'e.original_url as evidence_url', 'r.id as revision_id', 'r.revision_number', 'r.title', 'r.description', 'r.summary',
+                'r.benefits', 'r.eligibility', 'r.instructions', 'r.opens_on', 'r.deadline_at', 'r.created_at', 'pub.published_at',
                 'p.id as provider_id', 'p.name as provider', 't.name as provider_type', 't.id as type_id', 'v.method', 'v.checked_at')
-            ->selectRaw("$deadline as deadline, $availability as availability", [$today, $now, $today]);
+            ->selectRaw("$deadline as deadline, $availability as availability", $bindings);
 
         if (config('discovery.official')) {
             $calls = OfficialCalls::eligible();
-            $rows->where('v.method', 'human')->whereNotNull('v.reviewer_id')
-                ->whereColumn('src.official_url', 'e.original_url')
-                ->whereExists(fn ($q) => $q->from('review_actions as review')
-                    ->whereColumn('review.revision_id', 'r.id')->whereColumn('review.actor_id', 'v.reviewer_id')
-                    ->whereIn('review.action', ['publish', 'restore']))
-                ->whereExists(fn ($q) => $q->from('audit_logs as transcriber')
-                    ->where('transcriber.entity_type', 'source_snapshots')->where('transcriber.action', 'transcribed')
-                    ->whereColumn('transcriber.entity_id', 'e.id')->whereColumn('transcriber.actor_id', '<>', 'v.reviewer_id'))
-                ->whereExists(function ($query) use ($calls) {
-                    $query->from('snapshot_receipts as receipt')
-                        ->join('source_collection_runs as run', 'run.id', '=', 'receipt.run_id')
-                        ->join('source_requests as req', 'req.id', '=', 'run.request_id')
-                        ->join('source_approvals as authz', 'authz.request_id', '=', 'req.id')
-                        ->whereColumn('receipt.snapshot_id', 'e.id')->whereColumn('req.source_id', 'src.id')
-                        ->whereColumn('req.requested_by', '<>', 'authz.approved_by')
-                        ->whereColumn('req.reviewed_url', 'src.official_url')
-                        ->where('req.method', 'transcription')->where('req.access_mode', 'replay')
-                        ->where('req.automatic', false)->where('req.expires_at', '>', now('UTC')->toIso8601String())
-                        ->where(function ($set) use ($calls) {
-                            $set->whereRaw('false');
-                            foreach ($calls as $key => $call) {
-                                $set->orWhere(fn ($q) => $q->where('p.registry_key', 'official-'.$key)
-                                    ->where('g.program_key', $key)->where('s.cycle', $call['cycle'])
-                                    ->where('src.official_url', $call['url'])
-                                    ->where('req.permission_evidence', 'like', OfficialCalls::version($call)."\n%"));
-                            }
-                        });
+            $rows->whereColumn('src.official_url', 'e.original_url')
+                ->where(function ($decisions) {
+                    $decisions->where(fn ($human) => $human->where('v.method', 'human')->whereNotNull('v.reviewer_id')
+                        ->whereExists(fn ($q) => $q->from('review_actions as review')
+                            ->whereColumn('review.revision_id', 'r.id')->whereColumn('review.actor_id', 'v.reviewer_id')
+                            ->whereIn('review.action', ['publish', 'restore'])));
+                    if (InitialCatalog::enabled()) {
+                        $decisions->orWhere(fn ($owner) => $owner->where('v.method', 'owner')->where('r.revision_number', 1)
+                            ->whereExists(fn ($q) => $q->from('audit_logs as a')->whereColumn('a.entity_id', 'r.id')
+                                ->where('a.entity_type', 'scholarship_revisions')->where('a.action', InitialCatalog::ACTION)));
+                    }
+                })->where(function ($evidence) use ($calls) {
+                    $evidence->whereExists(fn ($q) => InitialCatalog::receipt($q)->whereColumn('receipt.snapshot_id', 'e.id')
+                        ->whereColumn('req.source_id', 'src.id')->whereColumn('req.reviewed_url', 'src.official_url')
+                        ->where(function ($path) use ($calls) {
+                            $path->where(fn ($auto) => InitialCatalog::fetch($auto)->where('v.method', 'human')
+                                ->whereExists(fn ($origin) => $origin->from('extracted_candidates as ec')
+                                    ->whereColumn('ec.revision_id', 'r.id')->whereColumn('ec.adapter_version', 'req.adapter_version')))
+                                ->orWhere(fn ($manual) => $manual->where('v.method', 'human')
+                                    ->where('req.method', 'transcription')->where('req.access_mode', 'replay')
+                                    ->whereExists(fn ($q) => $q->from('audit_logs as transcriber')
+                                        ->where('transcriber.entity_type', 'source_snapshots')->where('transcriber.action', 'transcribed')
+                                        ->whereColumn('transcriber.entity_id', 'e.id')->whereNotNull('transcriber.actor_id'))
+                                    ->where(function ($set) use ($calls) {
+                                        $set->whereRaw('false');
+                                        foreach ($calls as $key => $call) {
+                                            $set->orWhere(fn ($q) => $q->where('p.registry_key', 'official-'.$key)
+                                                ->where('g.program_key', $key)->where('s.cycle', $call['cycle'])
+                                                ->where('src.official_url', $call['url'])
+                                                ->where('req.permission_evidence', 'like', OfficialCalls::version($call)."\n%"));
+                                        }
+                                    }));
+                        }));
+                    if (InitialCatalog::enabled()) {
+                        $evidence->orWhere(fn ($q) => InitialCatalog::match($q));
+                    }
                 });
         }
 
@@ -178,6 +197,9 @@ final class Catalog
         }
         if (! empty($f['type'])) {
             $query->whereIn('type_id', $f['type']);
+        }
+        if (! isset($f['sort']) && config('discovery.official')) {
+            $query->orderByRaw("case availability when 'open' then 0 when 'upcoming' then 1 when 'unknown' then 2 else 3 end, deadline ASC NULLS LAST");
         }
         match ($f['sort'] ?? 'newest') {
             'deadline' => $query->orderByRaw('deadline ASC NULLS LAST, deadline_at ASC NULLS LAST'),

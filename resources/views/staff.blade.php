@@ -20,7 +20,17 @@
 <x-button type="submit">Sign in</x-button>
 </form>
 @else
-<h1>Account activity</h1><a href="/admin/operations">Operations</a><a href="/admin/reviews">Scholarship verification</a>@if(auth()->user()->hasPermission('manage-sources'))<a href="/admin/sources">Trusted sources</a>@endif
+<h1>Account activity</h1>
+@if($alerts->isNotEmpty())
+<section class="panel stack" aria-labelledby="new-reviews">
+    <h2 id="new-reviews">New scholarships for review</h2>
+    @foreach($alerts as $alert)
+        <a href="{{ route('review', $alert->id) }}">{{ $alert->title }}</a>
+    @endforeach
+    <a href="{{ route('reviews') }}">View all pending reviews</a>
+</section>
+@endif
+<a href="/admin/operations">Operations</a><a href="/admin/reviews">Scholarship verification</a>@if(auth()->user()->hasPermission('manage-sources'))<a href="/admin/sources">Trusted sources</a>@endif
 @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
 @if($errors->any())<x-state type="error">{{ $errors->first() }}</x-state>@endif
 @if(auth()->user()->hasPermission('manage-staff'))

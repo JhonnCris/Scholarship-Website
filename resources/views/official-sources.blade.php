@@ -1,12 +1,58 @@
-<p>Research only. These drafts are private until two administrators have reviewed the source and the listing has passed publication checks.</p>
+<p>Original research is retained below. Check current listing decisions in the <a href="/admin/reviews">verification queue</a>. Collection access does not authorize publication.</p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
 @php
     $eligible=\App\Discovery\OfficialCalls::eligible();
 @endphp
+@if($ownerSources?->isNotEmpty())
+<details class="panel stack">
+<summary>Catalog sources and retrieval permissions</summary>
+<p>Only register a feed if its provider permits retrieval at this exact address. The permission ends on the date entered or earlier if trust expires. Each discovery still needs administrator approval.</p>
+@foreach($ownerSources as $source)
+<details>
+    <summary>{{ $source->name }} · {{ $source->approval }} · #{{ $source->id }}</summary>
+    <p>{{ $source->official_url }}</p>
+    @if($source->approval==='approved' && $source->provider_status==='approved')
+        @if($source->proposal && now()->lt($source->expires_at))
+            <p>{{ $source->permission_evidence }} · {{ $source->method }} · {{ $source->interval_minutes }} min · Expires {{ $source->expires_at }}</p>
+            @if(!$source->approved_at && auth()->user()->hasPermission('approve-trust-change'))
+            <form method="post" class="stack">@csrf
+                <input type="hidden" name="id" value="{{ $source->id }}"><input type="hidden" name="proposal" value="{{ $source->proposal }}">
+                <label class="row"><input type="checkbox" name="confirm" value="1" required>I verified the permitted URL, format, interval and expiry.</label>
+                <x-button type="submit" name="action" value="approve">Authorize collection</x-button>
+            </form>
+            @elseif($source->approved_at)
+                @if(config('discovery.collection_enabled') && auth()->user()->hasPermission('run-discovery'))
+                <form method="post" action="{{ route('replay',$source->id) }}">@csrf<input type="hidden" name="fetch" value="1"><x-button type="submit" name="confirm" value="1">Collect approved source</x-button></form>
+                @else<p>Retrieval is disabled or unavailable.</p>@endif
+            @endif
+        @else
+        <form method="post" class="stack">@csrf
+            <input type="hidden" name="id" value="{{ $source->id }}"><input type="hidden" name="access_mode" value="fetch">
+            <label>Evidence of automated retrieval permission<textarea name="evidence" required minlength="25" maxlength="3000"></textarea></label>
+            <label>Format<select name="method"><option value="structured">Structured feed</option><option value="html">HTML</option><option value="rss">RSS</option></select></label>
+            <label>Interval in minutes<input type="number" name="interval" value="1440" min="60" max="43200" required></label>
+            <label>Stop before this date (Manila time, maximum 30 days)<input type="date" name="expires" required></label>
+            <label class="row"><input type="checkbox" name="confirm" value="1" required>I confirmed the provider permits this retrieval.</label>
+            <x-button type="submit" name="action" value="request">Record retrieval permission</x-button>
+        </form>
+        @endif
+        <form method="post" class="stack">@csrf<input type="hidden" name="id" value="{{ $source->id }}">
+            <label>Suspension reason<textarea name="evidence" required minlength="12" maxlength="3000"></textarea></label>
+            <label>Scope<select name="action"><option value="suspend">This source</option><option value="provider">Entire provider</option></select></label>
+            <label class="row"><input type="checkbox" name="confirm" value="1" required>Hide related listings immediately</label>
+            <x-button type="submit" secondary>Suspend</x-button>
+        </form>
+    @endif
+</details>
+@endforeach
+@if($ownerSources->previousPageUrl())<a href="{{ $ownerSources->previousPageUrl() }}">Previous sources</a>@endif
+@if($ownerSources->nextPageUrl())<a href="{{ $ownerSources->nextPageUrl() }}">Next sources</a>@endif
+</details>
+@endif
 <details class="panel research">
-    <summary>Additional research · {{ count(config('research_leads.records')) }} on hold</summary>
-    <p>Manual checks on {{ config('research_leads.checked') }}. Dates reflect the cited pages on that day. No reuse or publication approval. Addresses are evidence only.</p>
+    <summary>Additional research · {{ count(config('research_leads.records')) }} original records</summary>
+    <p>Manual checks on {{ config('research_leads.checked') }}. Dates reflect the cited pages on that day. These notes record the original check. Current status may have changed.</p>
     <p>Check the latest notice, reuse terms, application instructions, costs and exact destinations. Resolve missing dates and documents before proposing any source.</p>
     <label>Find a research record<input type="search" data-research-filter placeholder="Program, provider, location or ID"></label>
     <p role="status" data-research-count></p>
@@ -19,8 +65,8 @@
             <p>{{ $period }} · Source date {{ $date }}</p>
             <p>{{ $level }} · {{ $facts }}</p>
             <p>Application route · {{ $destination }}. No destination clearance.</p>
-            <p>Reuse permission unconfirmed · Independent review pending</p>
-            <p><strong>On hold</strong> · {{ $hold }}</p>
+            <p>Initial research notes</p>
+            <p><strong>{{ in_array(config('initial_scholarships.'.$recordId.'.url'),$initialUrls,true)?'Original review note':'On hold' }}</strong> · {{ $hold }}</p>
             @if(str_starts_with($hold,'Fee hold'))<p>The application process mentions a fee. Keep blocked. Check admissions requirements and scholarship exam separately.</p>@endif
             @if($hold==='City extension')<p>The April 30 city update extended the April 30 cutoff to May 7. Check residency, income, character and grade evidence for the specific track.</p>@endif
             @if($hold==='Embassy submission')<p>Physical submission only. Confirm benefits and track documents. Age measured on April 1, 2027.</p>@endif
@@ -53,32 +99,32 @@
         @if(isset($call['opens']))<p>Opening date · {{ $call['opens'] }}</p>@endif
         @isset($call['instructions'])<p>Application route · {{ $call['instructions'] }}</p>@endisset
         <p class="muted">{{ $call['terms'] }}</p>
-        @if(!isset($eligible[$key]))
+        @if(in_array($call['url'],$initialUrls,true))
+            <p>Already imported. <a href="/admin/reviews?state=published">Review the catalog</a></p>
+        @elseif(!isset($eligible[$key]))
             <strong>On hold · {{ parse_url($call['url'],PHP_URL_HOST) }}</strong>
         @else
             <p class="muted">{{ $call['url'] }}</p>
             @if($row && in_array($row->approval,['suspended','revoked']))
                 <p>Source suspended or revoked.</p>
             @elseif(!$active)
-                <details><summary>Propose source for independent review</summary>
+                <details><summary>Record source evidence</summary>
                 <form method="post" class="stack" action="{{ route('sources.official',$key) }}">@csrf
                     <input type="hidden" name="version" value="{{ \App\Discovery\OfficialCalls::version($call) }}">
-                    <label>Permission reference, permitted uses and limits<textarea name="evidence" minlength="25" maxlength="2500" required></textarea></label>
+                    <label>Official reference, permitted uses and limits<textarea name="evidence" minlength="25" maxlength="2500" required></textarea></label>
                     <label>Stop using before this date (Manila time, maximum 30 days)<input type="date" name="expires" required></label>
-                    <label class="row"><input type="checkbox" name="permission" required value="1">I verified permission to retain evidence, share this summary and check the exact source address.</label>
+                    <label class="row"><input type="checkbox" name="permission" required value="1">I verified the source and applicable use limits. Only original factual summaries may be shared.</label>
                     <label class="row"><input type="checkbox" name="confirm" required value="1">I verified the provider, announcement and cycle.</label>
-                    <x-button type="submit" name="action" value="propose">Request approval</x-button>
+                    <x-button type="submit" name="action" value="propose">Record evidence</x-button>
                 </form></details>
             @else
                 <p>Evidence · {{ \Illuminate\Support\Str::after($row->permission_evidence,"\n") }}</p>
                 <p>Review expires {{ $row->expires_at }}</p>
                 @if(!$row->approved_at)
-                    @if($row->requested_by===auth()->id())
-                        <p>Awaiting another administrator’s approval.</p>
-                    @else
+                    @if(auth()->user()->hasPermission('approve-trust-change'))
                         <form method="post" class="stack">@csrf
                         <input type="hidden" name="id" value="{{ $row->id }}"><input type="hidden" name="proposal" value="{{ $row->proposal }}">
-                        <label class="row"><input type="checkbox" name="confirm" value="1" required>I independently verified identity, source, reuse rights, link check and validity dates.</label>
+                        <label class="row"><input type="checkbox" name="confirm" value="1" required>I verified identity, source, permitted use, link safety and validity dates.</label>
                         <x-button type="submit" name="action" value="approve">Approve source only</x-button></form>
                     @endif
                 @else
@@ -86,7 +132,7 @@
                         <input type="hidden" name="version" value="{{ \App\Discovery\OfficialCalls::version($call) }}">
                         <input type="hidden" name="proposal" value="{{ $row->proposal }}">
                         <label>Source section and evidence supporting this cycle and deadline<textarea name="evidence" minlength="25" maxlength="2500" required></textarea></label>
-                        <label class="row"><input type="checkbox" name="confirm" value="1" required>I checked the current announcement, including any extensions. A different administrator must verify this listing.</label>
+                        <label class="row"><input type="checkbox" name="confirm" value="1" required>I checked the current announcement, including any extensions. The listing will remain hidden until approved.</label>
                         <x-button type="submit" name="action" value="submit">Send to verification queue</x-button>
                     </form>
                     <details><summary>Suspend this source</summary>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Catalog\Announcements;
 use App\Catalog\Catalog;
+use App\Discovery\ReviewAlerts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +12,7 @@ final class InboxController extends Controller
 {
     private function notices(Request $request)
     {
-        $query = DB::table('notifications as n')->where('n.user_id', $request->user()->id)->whereNotIn('n.type', ['activity', 'deadline']);
+        $query = DB::table('notifications as n')->where('n.user_id', $request->user()->id)->whereNotIn('n.type', ['activity', 'deadline', ReviewAlerts::TYPE]);
         if (config('discovery.directory_only') || config('discovery.official')) {
             $query->whereNotExists(fn ($q) => $q->from('notification_targets as target')
                 ->join('scholarships as s', 's.id', '=', 'target.scholarship_id')

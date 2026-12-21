@@ -92,6 +92,8 @@ Route::middleware(['guest', 'signed', 'throttle:10,1,enroll'])->group(function (
 });
 Route::middleware(['auth', PrivilegedSession::class])->controller(ReviewController::class)->group(function () {
     Route::get('/admin/reviews', 'index')->name('reviews');
+    Route::get('/admin/reviews/bulk', 'previewBulk')->middleware('throttle:15,1,review-preview')->name('reviews.preview');
+    Route::post('/admin/reviews/bulk', 'bulk')->middleware('throttle:5,1,review-bulk')->name('reviews.bulk');
     Route::get('/admin/reviews/{id}', 'show')->whereNumber('id')->name('review');
     Route::post('/admin/reviews/{id}/destination', 'approveLink')->whereNumber('id')->middleware('throttle:15,1,destination')->name('review.destination');
     Route::post('/admin/reviews/{id}', 'decide')->whereNumber('id')->middleware('throttle:30,1,reviews');

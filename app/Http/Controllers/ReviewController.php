@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Catalog\Announcements;
 use App\Catalog\Catalog;
 use App\Catalog\Outbound;
+use App\Discovery\InitialCatalog;
 use App\Discovery\OfficialCalls;
 use App\Discovery\ReviewEvidence;
 use App\Models\User;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 final class ReviewController extends Controller
 {
-    private const POLICY = 'review-v1';
+    private const POLICY = 'review-v2';
 
     public const CHECKS = ['provider', 'announcement', 'description', 'eligibility', 'benefits', 'deadline', 'links'];
 
@@ -28,23 +29,69 @@ final class ReviewController extends Controller
     public function index(Request $request)
     {
         $state = $request->query('state', 'pending');
-        abort_unless(in_array($state, ['pending', 'published', 'removed'], true), 422);
+        $application = $request->query('application', 'all');
+        abort_unless(in_array($state, ['pending', 'published', 'rejected', 'archived', 'removed'], true)
+            && in_array($application, ['all', 'open', 'upcoming', 'closed', 'unknown'], true), 422);
+        if ($state === 'removed') {
+            $state = 'archived';
+        }
+        [$sql, $bindings] = Catalog::availability();
         $rows = DB::table('scholarship_revisions as r')->leftJoin('publication_state as p', 'p.scholarship_id', '=', 'r.scholarship_id')
-            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->whereNotExists(fn ($sub) => $sub->from('source_snapshots as e')
-                ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')->join('scholarship_providers as provider', 'provider.id', '=', 'src.provider_id')
-                ->whereColumn('e.id', 'r.snapshot_id')->where('provider.name', 'like', 'DEMO · %')))
-            ->select('r.title', 'r.id', 'r.revision_number', 'p.status');
+            ->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
+            ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')
+            ->join('scholarship_providers as provider', 'provider.id', '=', 'src.provider_id')
+            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->where('provider.name', 'not like', 'DEMO · %'))
+            ->select('r.title', 'r.id', 'r.revision_number', 'p.status', 'provider.name')
+            ->selectRaw("$sql AS availability", $bindings);
+        $rejected = "EXISTS (SELECT FROM review_actions a WHERE a.revision_id=r.id AND a.action IN ('reject','merge'))";
+        $pending = (clone $rows)->where(fn ($q) => $q->whereNull('p.status')->orWhere('p.status', 'draft')->orWhereColumn('r.revision_number', '>', 'p.revision_number'))
+            ->whereRaw('r.revision_number=(SELECT max(revision_number) FROM scholarship_revisions WHERE scholarship_id=r.scholarship_id)')
+            ->whereRaw("NOT $rejected");
+        $pendingCount = $pending->count();
         if ($state === 'pending') {
-            $rows->where(fn ($q) => $q->whereNull('p.status')->orWhere('p.status', 'draft')->orWhereColumn('r.revision_number', '>', 'p.revision_number'));
+            $rows = $pending;
+        } elseif ($state === 'rejected') {
+            $rows->whereRaw($rejected);
         } else {
             $rows->whereColumn('r.revision_number', 'p.revision_number')->whereIn('p.status', $state === 'published' ? ['published'] : ['unpublished', 'archived']);
         }
-        if ($state === 'pending') {
-            $rows->whereRaw('r.revision_number=(SELECT max(revision_number) FROM scholarship_revisions WHERE scholarship_id=r.scholarship_id)')->whereRaw("NOT EXISTS (SELECT FROM review_actions a WHERE a.revision_id=r.id AND a.action IN ('reject','merge'))");
+        if ($application !== 'all') {
+            $rows->whereRaw("($sql) = ?", [...$bindings, $application]);
         }
-        $items = $rows->orderByDesc('r.id')->simplePaginate(20)->appends(['state' => $state]);
+        $items = $rows->orderByDesc('r.id')->simplePaginate(20)->appends(compact('state', 'application'));
 
-        return response()->view('reviews', compact('items', 'state'))->header('Cache-Control', 'private, no-store');
+        return response()->view('reviews', compact('items', 'state', 'application', 'pendingCount'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function previewBulk(Request $request)
+    {
+        abort_unless($request->user()->hasPermission('approve-trust-change'), 403);
+        $data = $request->validate(['selected' => 'required|array|min:1|max:10', 'selected.*' => 'required|integer|min:1|distinct']);
+        $reviews = [];
+        foreach ($data['selected'] as $id) {
+            $reviews[] = $this->evidence((int) $id);
+        }
+
+        return response()->view('bulk-review', ['reviews' => $reviews, 'checks' => self::CHECKS])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function bulk(Request $request, Catalog $catalog, Announcements $events, Outbound $outbound)
+    {
+        abort_unless($request->user()->hasPermission('approve-trust-change'), 403);
+        $data = $request->validate(['action' => 'required|in:publish,reject', 'confirm' => 'accepted', 'notes' => 'required|string|max:3000',
+            'selected' => 'required|array|min:1|max:10', 'selected.*' => 'required|integer|min:1|distinct',
+            'items' => 'required|array|max:10', 'items.*' => 'required|array:stamp,previous',
+            'items.*.stamp' => 'required|string|size:64', 'items.*.previous' => 'required|integer|min:0']);
+        sort($data['selected'], SORT_NUMERIC);
+        DB::transaction(function () use ($request, $data, $catalog, $events, $outbound) {
+            foreach ($data['selected'] as $id) {
+                $input = $data['items'][(int) $id] ?? null;
+                abort_unless($input, 422);
+                $this->record($request, (int) $id, $input + ['action' => $data['action'], 'notes' => $data['notes']], $catalog, $events, $outbound);
+            }
+        }, 3);
+
+        return redirect()->route('reviews')->with('status', 'Decisions recorded for '.count($data['selected']).' scholarships.');
     }
 
     private function evidence(int $id, bool $lock = false): array
@@ -64,7 +111,7 @@ final class ReviewController extends Controller
         }
         $item = $q->first(['r.*', 'p.registry_key', 'e.passage', 'e.original_url', 'e.content_hash', 'e.observed_at', 'p.name', 'p.approval as provider_status', 'p.valid_until as provider_expiry', 'src.approval as source_status', 'src.valid_until as source_expiry']);
         abort_if((config('discovery.directory_only') || config('discovery.official')) && str_starts_with($item->name, 'DEMO · '), 404);
-        if (config('discovery.official')) {
+        if (config('discovery.official') && ! InitialCatalog::authorized($item->snapshot_id) && ! InitialCatalog::collected($item->snapshot_id)) {
             $call = OfficialCalls::eligible()[substr($item->registry_key, 9)] ?? null;
             abort_unless(str_starts_with($item->registry_key, 'official-') && $call && $call['url'] === $item->original_url, 404);
         }
@@ -94,8 +141,15 @@ final class ReviewController extends Controller
     public function show(Request $request, int $id)
     {
         $data = $this->evidence($id);
-        $data['decisions'] = DB::table('review_actions')->where('revision_id', $id)->orderByDesc('id')->limit(20)->get();
+        [$sql, $bindings] = Catalog::availability();
+        $data['availability'] = DB::table('scholarship_revisions as r')->where('r.id', $id)->selectRaw("$sql AS availability", $bindings)->first()->availability;
+        $data['decisions'] = DB::table('review_actions as a')->join('scholarship_revisions as r', 'r.id', '=', 'a.revision_id')
+            ->where('r.scholarship_id', $data['cycle']->id)->orderByDesc('a.id')->limit(100)->get(['a.*', 'r.revision_number']);
+        $data['terminal'] = DB::table('review_actions')->where('revision_id', $id)->whereIn('action', ['merge', 'reject'])->exists();
         $actions = array_keys(array_filter(self::GRANTS, fn ($grant) => $request->user()->hasPermission($grant)));
+        if (config('discovery.official') && ! $request->user()->hasPermission('approve-trust-change')) {
+            $actions = array_diff($actions, ['publish']);
+        }
         $reasons = DB::table('scholarship_removal_reasons')->pluck('name', 'code');
 
         return response()->view('review', $data + compact('actions', 'reasons') + ['checks' => self::CHECKS])->header('Cache-Control', 'private, no-store');
@@ -132,8 +186,15 @@ final class ReviewController extends Controller
         $data = $request->validate(['action' => ['required', Rule::in(array_keys(self::GRANTS))], 'notes' => 'required|string|max:3000',
             'reason' => 'nullable|required_if:action,suspend,quarantine,remove,unpublish|string|exists:scholarship_removal_reasons,code',
             'stamp' => 'required|string|size:64', 'target' => 'required_if:action,merge|nullable|integer', 'distinct' => 'sometimes|accepted',
-            'field' => 'required_if:action,correct|nullable|in:title,summary,description,benefits,instructions',
+            'field' => 'required_if:action,correct|nullable|in:title,summary,description,benefits,instructions,eligibility,deadline_date,opens_on',
             'correction' => 'required_if:action,correct|nullable|string|max:3000', 'previous' => 'required|integer|min:0', 'confirm' => 'accepted']);
+        $this->record($request, $id, $data, $catalog, $events, $outbound);
+
+        return redirect()->route('review', $id)->with('decision', $data['action']);
+    }
+
+    private function record(Request $request, int $id, array $data, Catalog $catalog, Announcements $events, Outbound $outbound): void
+    {
         $a = $data['action'];
         $actor = $request->user();
         abort_unless($actor->hasPermission(self::GRANTS[$a]), 403);
@@ -168,7 +229,7 @@ final class ReviewController extends Controller
                 abort_if($terminal || $latest !== $r->revision_number || $state && ($state->revision_number > $r->revision_number || $live || in_array($state->status, ['unpublished', 'archived'], true)), 409);
             }
             if ($a === 'restore') {
-                abort_unless($last && $last->action === 'request' && $last->actor_id !== $actor->id && $last->policy_version === self::POLICY
+                abort_unless($last && $last->action === 'request' && $last->policy_version === self::POLICY
                     && hash_equals($last->evidence_stamp, $e['stamp']) && User::query()->find($last->actor_id)?->hasPermission('request-restoration'), 403);
             }
             if ($a === 'publish' && $e['peers']->isNotEmpty()) {
@@ -213,11 +274,11 @@ final class ReviewController extends Controller
                 return;
             }
             $transcriber = DB::table('audit_logs')->where(['entity_type' => 'source_snapshots', 'entity_id' => $r->snapshot_id, 'action' => 'transcribed'])->first();
-            if (config('discovery.official')) {
+            if (config('discovery.official') && ! InitialCatalog::authorized($r->snapshot_id) && ! InitialCatalog::collected($r->snapshot_id)) {
                 abort_unless($transcriber && $r->benefits && $r->eligibility && $r->deadline_date, 409);
             }
             if ($transcriber) {
-                abort_if(! $transcriber->actor_id || $transcriber->actor_id === $actor->id, 403);
+                abort_unless($transcriber->actor_id, 403);
                 $grant = DB::table('source_requests as req')->join('source_approvals as a', 'a.request_id', '=', 'req.id')
                     ->join('source_snapshots as snap', 'snap.source_id', '=', 'req.source_id')
                     ->where('snap.id', $r->snapshot_id)->orderByDesc('req.id')->first(['req.*', 'snap.passage', 'snap.original_url']);
@@ -230,7 +291,7 @@ final class ReviewController extends Controller
             DB::table('publication_state')->upsert([['scholarship_id' => $r->scholarship_id, 'revision_number' => $r->revision_number, 'status' => 'published', 'published_at' => $now->toIso8601String()]], ['scholarship_id']);
             $visible = $catalog->visible()->where('revision_id', $id)->first();
             abort_unless($visible && $outbound->approved($visible, 'source')?->url === $r->original_url, 409, 'Current source approval and evidence are required.');
-            if ($a === 'restore' || $e['links']->contains('purpose', 'application')) {
+            if ($visible->availability === 'open' && $e['links']->contains('purpose', 'application')) {
                 abort_unless($outbound->approved($visible, 'application'), 409, 'Fresh application validation is required.');
             }
             $kind = $a === 'restore' || $state?->status === 'published' ? 'update' : 'publication';
@@ -252,9 +313,9 @@ final class ReviewController extends Controller
                     JOIN revision_requirements n ON n.revision_id=? AND n.requirement=c.requirement
                     WHERE c.revision_id=? ON CONFLICT DO NOTHING', [$id, $id, $prior->id]);
             }
-            $events->record($id, $kind, $a === 'restore' ? $action : 1);
+            if ($kind !== 'publication' || $visible->availability !== 'closed') {
+                $events->record($id, $kind, $a === 'restore' ? $action : 1);
+            }
         }, 3);
-
-        return redirect()->route('review', $id)->with('decision', $a);
     }
 }

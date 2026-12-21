@@ -12,7 +12,7 @@ class PermissionTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_independence_version_and_revocation(): void
+    public function test_single_administrator_version_and_revocation(): void
     {
         self::assertSame('iskolink_test', DB::selectOne('select current_database() as db')->db);
         $a = User::factory()->create();
@@ -23,7 +23,7 @@ class PermissionTest extends TestCase
         foreach ([$a, $b] as $user) {
             DB::table('role_user')->insert(['role_id' => $role, 'user_id' => $user->id]);
         }
-        self::assertFalse($approval->eligible($a, $a, 'v1', 'v1'));
+        self::assertTrue($approval->eligible($a, $a, 'v1', 'v1'));
         self::assertFalse($approval->eligible($a, $b, 'v1', 'v2'));
         self::assertTrue($approval->eligible($a, $b, 'v1', 'v1'));
         self::assertFalse($b->hasPermission('manage-staff'));

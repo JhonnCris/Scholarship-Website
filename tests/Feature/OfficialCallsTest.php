@@ -83,9 +83,6 @@ final class OfficialCallsTest extends TestCase
         $this->post($path, $request + ['permission' => 1])->assertRedirect()->assertSessionHasNoErrors();
         $r = DB::table('source_requests')->where('reviewed_url', $call['url'])->sole();
         $approval = ['id' => $r->source_id, 'action' => 'approve', 'proposal' => $r->id, 'confirm' => 1];
-        $this->post('/admin/sources', $approval)->assertForbidden();
-        $this->get('/admin/sources')->assertOk()->assertSee('Awaiting another');
-        $second = $this->asStaff();
         $this->post('/admin/sources', $approval)->assertRedirect()->assertSessionHasNoErrors();
         $this->asStaff($first);
         $this->get('/admin/sources')->assertOk()->assertSee('Send to verification');
@@ -98,8 +95,7 @@ final class OfficialCallsTest extends TestCase
         $this->post($review.'/destination', ['stamp' => $view->viewData('stamp'), 'confirm' => 1, 'link' => $link->id])->assertRedirect();
         $view = $this->get($review)->assertOk();
         $publish = ['action' => 'publish', 'previous' => 0, 'confirm' => 1, 'notes' => 'Local verification only', 'stamp' => $view->viewData('stamp'), 'checks' => array_fill_keys($view->viewData('checks'), 1)];
-        $this->post($review, $publish)->assertForbidden();
-        $this->asStaff($second);
+        $this->post($review, ['confirm' => false] + $publish)->assertSessionHasErrors('confirm');
         $this->post($review, $publish)->assertRedirect()->assertSessionHasNoErrors();
         $listing = app(Catalog::class)->visible()->where('revision_id', $rev->id)->sole();
         $foundation = DB::table('scholarship_categories')->where('name', 'Private foundations')->sole()->id;

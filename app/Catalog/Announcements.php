@@ -76,6 +76,9 @@ final class Announcements
     private function deliver(object $event, ?object $item, int $user): void
     {
         $type = $event->kind;
+        if (in_array($type, ['publication', 'opened'], true) && $item?->availability === 'closed') {
+            return;
+        }
         $key = ['user_id' => $user, 'scholarship_id' => $event->scholarship_id];
         $safety = in_array($type, self::SAFETY, true);
         $preferences = DB::table('notification_preferences')->where('user_id', $user)->first();

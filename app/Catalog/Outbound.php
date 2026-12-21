@@ -2,6 +2,7 @@
 
 namespace App\Catalog;
 
+use App\Discovery\InitialCatalog;
 use App\Operations;
 use App\Trust\ExactDestination;
 use App\Trust\VerificationWindow;
@@ -32,6 +33,20 @@ final class Outbound
             ->where('a.approved_at', '<=', $now)->where('a.expires_at', '>', $now)
             ->where('l.valid_until', '>', $now)->whereNotNull('l.checked_at')
             ->whereColumn('l.original_url', 'a.exact_url')->whereColumn('l.final_url', 'a.exact_url')->get();
+        // Initial authority is limited to the pinned announcement, never an application destination.
+        if ($listing->method === 'owner' && ! $rows->contains('purpose', 'source')) {
+            $source = DB::table('scholarship_links as l')
+                ->join('scholarship_revisions as r', 'r.id', '=', 'l.revision_id')
+                ->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
+                ->where('l.revision_id', $listing->revision_id)->where('l.purpose', 'source')
+                ->whereColumn('l.final_url', 'e.original_url')->whereColumn('l.original_url', 'e.original_url')
+                ->where('l.health', 'operational')->whereNotNull('l.checked_at')->where('l.valid_until', '>', $now)
+                ->whereNotExists(fn ($q) => $q->from('approved_application_destinations')->whereColumn('link_id', 'l.id'))
+                ->first(['l.*', 'e.original_url as exact_url', 'e.observed_at as approved_at']);
+            if ($source && InitialCatalog::enabled()) {
+                $rows->push($source);
+            }
+        }
         $links = [];
         foreach ($rows as $row) {
             if ($row->purpose === 'application' && $listing->availability !== 'open') {

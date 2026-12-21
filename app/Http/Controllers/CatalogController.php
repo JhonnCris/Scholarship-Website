@@ -35,7 +35,7 @@ final class CatalogController extends Controller
         $size = $home ? 3 : 10;
         $query = $this->catalog->search($filters);
         $items = null;
-        if (($filters['sort'] ?? 'newest') === 'newest' && (int) ($filters['page'] ?? 1) === 1) {
+        if (($filters['sort'] ?? (config('discovery.official') ? 'priority' : 'newest')) === 'newest' && (int) ($filters['page'] ?? 1) === 1) {
             // Only a full first page plus its lookahead proves older rows cannot change this result.
             $items = $this->catalog->search($filters, true)->simplePaginate($size);
         }
