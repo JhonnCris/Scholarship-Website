@@ -1,7 +1,8 @@
-<p>Original research is retained below. Check current listing decisions in the <a href="/admin/reviews">verification queue</a>. Collection access does not authorize publication.</p>
+<h2>New discoveries</h2>
+<p>Accepted announcements go to the <a href="/admin/reviews">verification queue</a>. They stay private until publication.</p>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
-@foreach(\App\Discovery\FeedInbox::pending()->orderByDesc('snap.id')->limit(20)->get(['snap.id','snap.passage','p.name']) as $lead)
+@forelse(\App\Discovery\FeedInbox::pending()->orderByDesc('snap.id')->limit(20)->get(['snap.id','snap.passage','p.name']) as $lead)
 @php
     $entry = json_decode($lead->passage, true);
     $expired = $entry['deadline'] && $entry['deadline'] < now('Asia/Manila')->toDateString();
@@ -15,13 +16,17 @@
     @if(auth()->user()->hasPermission('approve-trust-change'))
     <form method="post" action="/admin/sources/feed/{{ $lead->id }}" class="stack">@csrf
         <label><input type="checkbox" name="confirm" value="1" required> I checked the source and confirm this decision. Deleting removes the lead from review and retains the audit record.</label>
+        <div class="row">
         @unless($entry['risk'] || $expired)<x-button type="submit" name="decision" value="accept">Send to verification</x-button>@endunless
         <x-button type="submit" name="decision" value="reject" secondary>Reject</x-button>
         <x-button type="submit" name="decision" value="delete" secondary>Delete from queue</x-button>
+        </div>
     </form>
     @endif
 </article>
-@endforeach
+@empty
+<p class="admin-empty">No new announcements to review.</p>
+@endforelse
 @php
     $eligible=\App\Discovery\OfficialCalls::eligible();
 @endphp
@@ -99,6 +104,7 @@
     </details>
     @endforeach
 </details>
+<h2>Scholarship programs</h2>
 @foreach(config('official_calls') as $key=>$call)
     @php
         $row=$items->first(fn($item)=>$item->registry_key==='official-'.$key && $item->official_url===$call['url']);
@@ -106,11 +112,10 @@
         $closed=isset($call['deadline_at']) ? now()->gte($call['deadline_at']) : (isset($call['deadline']) && $call['deadline'] < now('Asia/Manila')->toDateString());
         $window=($call['opens']??'') > now('Asia/Manila')->toDateString()?'Upcoming':(isset($call['opens']) || ($call['confirmed_open']??false)?'Open':'Check application status');
     @endphp
-    <article class="panel stack">
+    <details class="panel stack program">
+        <summary><span>{{ $call['title'] }}</span><small>{{ $call['provider'] }}</small></summary>
         <div>
             <p class="muted">{{ $call['area'] }} · {{ $call['cycle'] }}</p>
-            <h2>{{ $call['title'] }}</h2>
-            <p>{{ $call['provider'] }}</p>
         </div>
         @if(isset($eligible[$key]))
             <strong>{{ $closed?'Closed':$window }} · Deadline {{ $call['deadline'] }}@isset($call['deadline_at']) {{ \Illuminate\Support\Carbon::parse($call['deadline_at'])->tz('Asia/Manila')->format('H:i') }} PHT @endisset</strong>
@@ -165,5 +170,5 @@
                 @endif
             @endif
         @endif
-    </article>
+    </details>
 @endforeach

@@ -1,5 +1,5 @@
-<x-site active="Administration">
-<main class="wrap recommendations stack"><a href="/admin">Administration</a>
+<x-admin title="Scholarship verification">
+<main id="content" class="recommendations stack">
 <h1>Scholarship verification</h1>
 @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
@@ -20,14 +20,14 @@
 @php($bulk=$state==='pending' && auth()->user()->hasPermission('approve-trust-change'))
 <form class="stack" action="{{ route('reviews.preview') }}">
 @forelse($items as $row)
-<article class="panel stack">
-    <h2><a href="{{ route('review',$row->id) }}">{{ $row->title }}</a></h2>
+<article class="panel stack review-row">
+    <h2><a href="{{ route('review',$row->id) }}">{{ $row->title }}<x-icon name="arrow-right"/></a></h2>
     <p>{{ $row->name }} · Revision {{ $row->revision_number }} · {{ ucfirst($row->availability) }}</p>
     @if($bulk)
         <label class="row"><input type="checkbox" name="selected[]" value="{{ $row->id }}" aria-label="Select for review · {{ $row->title }}">Select for review</label>
     @endif
 </article>
-@empty<p>No records in this view.</p>@endforelse
+@empty<p class="admin-empty">No records in this view.</p>@endforelse
 @if($bulk && $items->isNotEmpty())
     <p>Select up to 10 entries on this page. Review their evidence before confirming.</p>
     <x-button type="submit">Review selected</x-button>
@@ -37,4 +37,4 @@
 @if($items->previousPageUrl())<a href="{{ $items->previousPageUrl() }}">Previous</a>@endif
 @if($items->nextPageUrl())<a href="{{ $items->nextPageUrl() }}">Next</a>@endif
 </div>
-</main></x-site>
+</main></x-admin>

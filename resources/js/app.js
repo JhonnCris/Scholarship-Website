@@ -1,3 +1,17 @@
+const adminMenu = document.querySelector('.admin-menu');
+if (adminMenu) {
+    adminMenu.hidden = false;
+    adminMenu.addEventListener('click', () => {
+        adminMenu.setAttribute('aria-expanded', String(adminMenu.getAttribute('aria-expanded') !== 'true'));
+    });
+    adminMenu.closest('aside').addEventListener('keydown', event => {
+        if (event.key === 'Escape' && adminMenu.getAttribute('aria-expanded') === 'true') {
+            adminMenu.setAttribute('aria-expanded', 'false');
+            adminMenu.focus();
+        }
+    });
+}
+
 const betaNote = document.querySelector('[data-beta-note]');
 const betaTerms = document.getElementById('beta-terms');
 if (betaTerms) {

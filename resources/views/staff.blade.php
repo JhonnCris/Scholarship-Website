@@ -1,26 +1,22 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IskoLink · Administration</title>
-@vite(['resources/css/app.css','resources/js/app.js'])
-</head>
-<body class="accounts administration">
-<header><span class="wordmark">IskoLink.</span><span class="muted">Administration</span></header>
-<main>
+<x-admin :title="auth()->guest() ? 'Admin sign-in' : 'Overview'" :access="auth()->guest()">
 @guest
-<h1>Reviewer sign-in</h1>
-<p class="muted">Sign in to return to the administration workspace.</p>
+<main id="content" class="stack">
+<h1>Admin sign-in</h1>
+<p class="muted">Use your staff email and the code from your authenticator app.</p>
 <form action="{{ route('staff.login') }}" method="post" class="stack">
 @csrf
-<x-field type="email" label="Email address" name="email" placeholder="reviewer@example.com" autocomplete="username" required/>
+<x-field type="email" label="Email address" name="email" :value="old('email')" placeholder="you@example.com" autocomplete="username" required/>
 <x-field type="password" label="Password" name="password" placeholder="Enter password" autocomplete="current-password" required/>
 <x-field type="password" label="Authenticator or recovery code" name="factor" autocomplete="one-time-code" required/>
 <x-button type="submit">Sign in</x-button>
 </form>
+<a href="/login" class="access-back"><x-icon name="arrow-left"/>Student sign-in</a>
+</main>
 @else
-<h1>Account activity</h1>
+<main id="content" class="stack">
+<div class="admin-heading"><div><h1>Overview</h1><p>Manage scholarship reviews and account access.</p></div>
+@if(auth()->user()->hasPermission('manage-staff'))<x-button data-dialog="invite">Invite staff</x-button>@endif
+</div>
 @if(auth()->user()->hasPermission('manage-sources') && ($pendingFeeds = \App\Discovery\FeedInbox::pending()->count()))
 <p role="status"><a href="/admin/sources">{{ $pendingFeeds }} new scholarship announcements to review</a></p>
 @endif
@@ -33,11 +29,15 @@
     <a href="{{ route('reviews') }}">View all pending reviews</a>
 </section>
 @endif
-<a href="/admin/operations">Operations</a><a href="/admin/reviews">Scholarship verification</a>@if(auth()->user()->hasPermission('manage-sources'))<a href="/admin/sources">Trusted sources</a>@endif
+<div class="admin-shortcuts">
+<a href="/admin/reviews"><x-icon name="clipboard-text"/><span>Review scholarships<small>Check evidence and publish</small></span><x-icon name="arrow-right"/></a>
+@if(auth()->user()->hasPermission('manage-sources'))
+<a href="/admin/sources"><x-icon name="seal-check"/><span>Review discoveries<small>Check new provider announcements</small></span><x-icon name="arrow-right"/></a>
+@endif
+</div>
 @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
 @if($errors->any())<x-state type="error">{{ $errors->first() }}</x-state>@endif
 @if(auth()->user()->hasPermission('manage-staff'))
-<x-button data-dialog="invite">Invite staff</x-button>
 <x-dialog id="invite" title="Invite a staff member">
 <form class="stack" action="{{ route('staff.invite') }}" method="post">@csrf
 <x-field type="email" name="email" label="Verified staff email" required/>
@@ -45,11 +45,12 @@
 <label class="row"><input type="checkbox" name="confirm" value="1" required>I verified this operator and role.</label>
 <x-dialog-actions><x-button type="submit">Send invitation</x-button></x-dialog-actions></form></x-dialog>
 @endif
+<div class="admin-columns">
 @if($accounts)
-<h2>Accounts</h2>
+<section class="admin-list"><h2>Accounts</h2>
 @foreach($accounts as $account)
-<article>
-<h3>{{ $account->email }}</h3><p>{{ ucfirst($account->account_status) }}</p>
+<article class="admin-user">
+<div><h3>{{ $account->email }}</h3><span @class(['account-state','enabled'=>$account->account_status==='active'])>{{ ucfirst($account->account_status) }}</span></div>
 @if($account->pending_id)
 <p>Deletion requested. Check any documented hold with the privacy officer. The student retains final control.</p>
 @if($account->reviewed)<p>Review recorded</p>@else
@@ -81,20 +82,14 @@
 @if($accounts->previousPageUrl())<a href="{{ $accounts->previousPageUrl() }}">Previous</a>@endif
 @if($accounts->nextPageUrl())<a href="{{ $accounts->nextPageUrl() }}">Next</a>@endif
 </div>
+</section>
 @endif
-@foreach($events as $event)
-<p>{{ ucfirst($event->event) }} · {{ Illuminate\Support\Carbon::parse($event->occurred_at)->tz('Asia/Manila')->format('M j, Y H:i T') }}</p>
-@endforeach
-<x-button data-dialog="logout" secondary>Sign out</x-button>
-<x-dialog id="logout" title="Sign out of administration?">
-<p>To return, sign in again with your password and a new authenticator code.</p>
-<form action="{{ route('logout') }}" method="post">@csrf<x-dialog-actions><x-button type="submit">Sign out</x-button></x-dialog-actions></form>
-</x-dialog>
-@endguest
+<section class="admin-list"><h2>Account activity</h2>
+@forelse($events as $event)
+<p class="event-row"><strong>{{ ucfirst($event->event) }}</strong><span>{{ Illuminate\Support\Carbon::parse($event->occurred_at)->tz('Asia/Manila')->format('M j, Y H:i T') }}</span></p>
+@empty<p>No account activity yet.</p>@endforelse
+</section>
+</div>
 </main>
-</body>
-</html>
-
-
-
-
+@endguest
+</x-admin>

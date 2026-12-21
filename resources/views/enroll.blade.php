@@ -1,8 +1,6 @@
-<!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff enrollment · IskoLink</title>
-@vite(['resources/css/app.css','resources/js/app.js'])
-</head><body class="accounts"><main>
+<x-admin title="Staff enrollment" :access="true">
+<main id="content" class="stack">
+
 @if(isset($codes))
 <h1>Recovery codes</h1><p>Store these one-use codes privately. You will not see them again.</p>
 @foreach($codes as $code)<code>{{ $code }}</code>@endforeach
@@ -19,4 +17,4 @@
 <x-button type="submit">Activate account</x-button>
 </form>
 @endif
-</main></body></html>
+</main></x-admin>

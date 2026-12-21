@@ -62,12 +62,14 @@ for (const width of [390,1440]) {
 }
 
 
-test('Reviewer sign-in requires a second factor', async ({page}) => {
+test('Admin sign-in requires a second factor', async ({page}) => {
     await page.setViewportSize({width:1440,height:800});
     await page.goto('/admin/login');
-    await expect(page.getByRole('heading',{name:'Reviewer sign-in'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Admin sign-in'})).toBeVisible();
     await expect(page.getByLabel('Authenticator or recovery code')).toHaveJSProperty('required',true);
     await page.screenshot({path:'../qa/evidence/staff-login-1440.png'});
+    await page.setViewportSize({width:320,height:720});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.getByLabel('Email address').fill('no-staff@example.test');
     await page.getByLabel('Password',{exact:true}).fill('invalid passphrase');
     await page.getByLabel('Authenticator or recovery code').fill('000000');

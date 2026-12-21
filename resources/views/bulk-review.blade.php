@@ -1,5 +1,5 @@
-<x-site active="Administration">
-<main class="wrap recommendations stack">
+<x-admin title="Bulk review">
+<main id="content" class="recommendations stack">
 <a href="{{ route('reviews') }}">Verification queue</a>
 <h1>Review {{ count($reviews) }} selected</h1>
 @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
@@ -37,4 +37,4 @@
 <p>Your decision applies to all {{ count($reviews) }} selected scholarships. Each decision is logged separately. Published records become visible immediately.</p>
 <x-dialog-actions><x-button type="submit" name="confirm" value="1">Confirm decision</x-button></x-dialog-actions>
 </x-dialog>
-</form></main></x-site>
+</form></main></x-admin>

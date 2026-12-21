@@ -1,4 +1,4 @@
-<x-site active="Administration"><main class="wrap recommendations stack">
+<x-admin title="Collection activity"><main id="content" class="recommendations stack">
 <a href="/admin/sources">Trusted sources</a>
 <h1>Collection activity</h1>
 <p>{{ config('discovery.collection_enabled')?'Authorized retrieval enabled.':'Stored evidence processing only. No outbound requests.' }}</p>
@@ -12,4 +12,4 @@
 @empty<p>No runs recorded.</p>@endforelse
 @if($items->previousPageUrl())<a href="{{ $items->previousPageUrl() }}">Previous</a>@endif
 @if($items->nextPageUrl())<a href="{{ $items->nextPageUrl() }}">Next</a>@endif
-</main></x-site>
+</main></x-admin>

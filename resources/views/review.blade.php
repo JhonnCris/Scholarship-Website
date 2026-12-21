@@ -1,4 +1,4 @@
-<x-site active="Administration"><main class="wrap recommendations stack">
+<x-admin title="Review scholarship"><main id="content" class="recommendations stack">
 <a href="/admin/reviews">Verification queue</a>
 <h1>{{ $item->title }}</h1>
 <p>{{ $item->name }} · {{ $cycle->cycle }} · Revision {{ $item->revision_number }}</p>
@@ -63,4 +63,4 @@ $choices=$current && $state->status==='published'?['suspend','quarantine','unpub
 <x-dialog id="confirm-review" title="Confirm decision">
 <p>The decision will be recorded. Removal hides the listing and blocks republication.</p>
 <x-dialog-actions><x-button type="submit" name="confirm" value="1">Confirm decision</x-button></x-dialog-actions></x-dialog>
-</form>@endif</main></x-site>
+</form>@endif</main></x-admin>
