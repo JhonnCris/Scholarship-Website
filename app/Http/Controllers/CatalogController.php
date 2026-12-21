@@ -127,7 +127,11 @@ final class CatalogController extends Controller
 
     public function details(Request $request, string $slug, Eligibility $eligibility)
     {
-        $item = $this->catalog->forSlug($slug)->first();
+        // Read requirements with the visible revision in the same database snapshot.
+        $item = $this->catalog->forSlug($slug)
+            ->selectRaw('listing.*, (SELECT json_agg(requirement ORDER BY requirement)
+                FROM revision_requirements WHERE revision_id = listing.revision_id) AS requirements_json')
+            ->first();
         abort_unless($item, 404);
         $filters = $this->catalog->validate($request->query());
         $profile = [];
@@ -137,7 +141,7 @@ final class CatalogController extends Controller
         $eligibility->assess([$item], $profile);
         $assessment = $item->match;
         $reasons = $item->reasons;
-        $requirements = DB::table('revision_requirements')->where('revision_id', $item->revision_id)->orderBy('requirement')->pluck('requirement');
+        $requirements = json_decode($item->requirements_json ?? '[]', true, 512, JSON_THROW_ON_ERROR);
         $links = [];
         foreach ($this->outbound->links($item) as $purpose => $link) {
             $links[$purpose] = ['host' => $link->host, 'id' => $link->id, 'version' => $link->version, 'checked' => $link->checked,

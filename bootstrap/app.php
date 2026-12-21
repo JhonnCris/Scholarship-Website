@@ -32,7 +32,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->report(function (Throwable $exception) {
             if (app()->environment('staging', 'production')) {
                 // Query bindings, signed URLs and transport details do not belong in host logs.
-                Log::error('Application failure', ['type' => $exception::class]);
+                $context = ['type' => $exception::class];
+                if ($exception instanceof \Illuminate\Database\QueryException
+                    && preg_match('/^[0-9A-Z]{5}$/D', (string) $exception->getCode())) {
+                    $context['sqlstate'] = $exception->getCode();
+                }
+                Log::error('Application failure', $context);
 
                 return false;
             }
