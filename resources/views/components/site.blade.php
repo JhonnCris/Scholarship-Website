@@ -22,6 +22,8 @@
 @auth
 @if(request()->attributes->has('betaGuest'))
 <form method="post" action="/logout">@csrf<button type="submit" class="btn secondary">Sign out</button></form>
+@elseif(session('staff_id') === auth()->id() && auth()->user()->hasVerifiedEmail() && auth()->user()->hasRole(...\App\Identity\StaffSecurity::ROLES) && auth()->user()->hasPermission('review'))
+<a href="{{ route('staff') }}" class="admin-return"><x-icon name="arrow-left"/>Back to admin</a>
 @else
 <a href="/profile" aria-label="Profile" @if(request()->routeIs('profile','study','privacy')) aria-current="page" @endif><x-icon name="user-circle"/></a>
 @endif

@@ -636,6 +636,13 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .beta-note button{background:transparent;color:var(--navy);padding:0;min-width:44px;min-height:44px;border:0;cursor:pointer}
 .beta-note summary{cursor:pointer;color:var(--blue);font-weight:600;width:fit-content;line-height:28px}
 
+.site-header .account .admin-return{gap:7px;padding:10px 13px;min-height:44px;color:var(--blue);background:var(--soft);border:1px solid #c6d8f3;border-radius:9px;white-space:nowrap}
+.site-header .admin-return .icon{width:17px;height:17px;color:inherit}
+.site-header .account .admin-return:hover{background:#dce9fc;color:var(--navy)}
+@media(max-width:420px){
+ .site-header .account .admin-return{font-size:13px;gap:5px;padding-inline:10px}
+}
+
 /* Staff workspace */
 .admin-ui{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100dvh;background:#f4f7fb;--muted:#50647d}
 .admin-ui :focus-visible{outline:3px solid #4788df;outline-offset:3px}

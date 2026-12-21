@@ -42,6 +42,7 @@ final class DiscoveryQueueTest extends TestCase
         $ids = FeedInbox::pending()->orderBy('snap.id')->pluck('snap.id');
         self::assertCount(4, $ids);
         $this->get('/search')->assertDontSee('Sample Scholarship');
+        $this->actingAs($student)->get('/search')->assertOk()->assertDontSee('Back to admin');
         $this->actingAs($student)->post('/admin/sources/feed/'.$ids[0], ['confirm' => 1, 'decision' => 'accept'])->assertForbidden();
         $this->actingAs($admin)->withSession(['staff_id' => $admin->id, 'staff_verified_at' => time()]);
         $this->get('/admin')->assertOk()->assertSee('new scholarship announcements');

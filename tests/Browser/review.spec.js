@@ -7,10 +7,22 @@ test('Review evidence, confirm removal and verify public withdrawal',async ({pag
     const data=JSON.parse(execFileSync('php',['-d','extension=pdo_pgsql','tests/Browser/reviewer.php'],{
         env:{...process.env,APP_ENV:'testing',MAIL_MAILER:'array'},encoding:'utf8',windowsHide:true
     }));
+    await page.goto('/');
+    await expect(page.locator('.admin-return')).toHaveCount(0);
     await page.goto('/admin/login');
     for(const field of ['email','password','factor'])await page.locator('[name='+field+']').fill(data[field]);
     await page.getByRole('button',{name:'Sign in'}).click();
     await expect(page).toHaveURL(/\/admin$/);
+    await page.getByRole('link',{name:'View site'}).click();
+    const back = page.getByRole('link',{name:'Back to admin'});
+    await expect(back).toBeVisible();
+    await page.setViewportSize({width:320,height:760});
+    await page.goto('/search');
+    await expect(back).toBeInViewport();
+    await expect(page.getByRole('link',{name:'Profile',exact:true})).toHaveCount(0);
+    await back.click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.setViewportSize({width:1280,height:900});
     await page.getByText('Operations').click();
     await expect(page.getByText('Visible scholarships')).toBeVisible();
     await page.setViewportSize({width:390,height:844});
