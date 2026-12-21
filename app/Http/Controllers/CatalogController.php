@@ -8,6 +8,7 @@ use App\Catalog\Outbound;
 use App\Identity\StudyConsent;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 final class CatalogController extends Controller
@@ -34,13 +35,24 @@ final class CatalogController extends Controller
         $filters = $this->catalog->validate($request->query());
         $size = $home ? 3 : 10;
         $query = $this->catalog->search($filters);
-        $items = null;
-        if (($filters['sort'] ?? (config('discovery.official') ? 'priority' : 'newest')) === 'newest' && (int) ($filters['page'] ?? 1) === 1) {
-            // Only a full first page plus its lookahead proves older rows cannot change this result.
-            $items = $this->catalog->search($filters, true)->simplePaginate($size);
-        }
-        if (! $items?->hasMorePages()) {
-            $items = $query->simplePaginate($size);
+        $page = (int) ($filters['page'] ?? 1);
+        if ($home) {
+            $items = null;
+            if (($filters['sort'] ?? (config('discovery.official') ? 'priority' : 'newest')) === 'newest' && $page === 1) {
+                $items = $this->catalog->search($filters, true)->simplePaginate($size);
+            }
+            if (! $items?->hasMorePages()) {
+                $items = $query->simplePaginate($size);
+            }
+        } else {
+            // Count only visible matches, in the same snapshot as the cards, without repeating trust joins.
+            $rows = $query->selectRaw('listing.*, count(*) over () as result_count')->forPage($page, $size)->get();
+            if ($rows->isEmpty() && $page > 1) {
+                unset($filters['page']);
+
+                return redirect()->route('search', $filters);
+            }
+            $items = new LengthAwarePaginator($rows, (int) ($rows->first()->result_count ?? 0), $size, $page, ['path' => $request->url()]);
         }
         $items->appends($filters);
 

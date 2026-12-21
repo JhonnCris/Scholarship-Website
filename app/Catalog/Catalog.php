@@ -177,7 +177,14 @@ final class Catalog
         $query = $this->visible(true, $recent);
         $term = trim($f['q'] ?? '');
         if ($term !== '') {
-            $query->whereRaw("strpos(lower(concat_ws(' ',title,provider,summary,eligibility)),lower(?))>0", [$term]);
+            // Keep literal phrase matches. Also recognize "EBSU scholarship" when
+            // EBSU is the provider and individual awards have their own titles.
+            $query->where(function (Builder $match) use ($term) {
+                $match->whereRaw("strpos(lower(concat_ws(' ',title,provider,summary,eligibility)),lower(?))>0", [$term]);
+                if (preg_match('/^(.+?)\s+scholarships?$/iu', $term, $parts)) {
+                    $match->orWhereRaw('strpos(lower(provider),lower(?))>0', [$parts[1]]);
+                }
+            });
         }
         foreach (['cycle', 'provider'] as $column) {
             if (! empty($f[$column])) {

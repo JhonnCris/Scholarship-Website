@@ -30,6 +30,16 @@ final class InitialCatalogTest extends TestCase
         $davao = DB::table('regions')->where('name', 'XI')->sole()->id;
         $this->get('/search?regions[]='.$davao.'&status[]=upcoming')->assertSee('SM College');
         $this->get('/search?q=Stipendium')->assertSee('Stipendium Hungaricum');
+        $this->get('/search?q=Stipendium&status[]=closed')->assertSee('Remove keyword and keep filters');
+        foreach (['ebsu', 'EBSU+scholarship', 'EBSU+Scholarships'] as $term) {
+            $this->get('/search?q='.$term.'&status[]=closed')->assertOk()->assertSee('Search results (6)')->assertSee('STEP Financial Assistance')->assertDontSee('Next</a>', false);
+        }
+        $this->get('/search?q=EBSU+scholarship&status[]=open')->assertSee('Search results (0)');
+        $this->get('/search')->assertOk()->assertSee('Page 1 of 6')->assertSee('5 pages left');
+        $this->get('/search?status[]=closed&page=3')->assertOk()->assertSee('Page 3 of 4')->assertSee('1 page left')
+            ->assertSee('status%5B0%5D=closed&amp;page=2', false)->assertSee('status%5B0%5D=closed&amp;page=4', false);
+        $this->get('/search?status[]=closed&page=4')->assertOk()->assertSee('Last page')->assertDontSee('rel="next"', false);
+        $this->get('/search?q=EBSU&page=4')->assertRedirect('/search?q=EBSU');
         $slug = 'official-r29-20261221';
         $item = $catalog->forSlug($slug)->sole();
         $this->get('/scholarships/'.$slug)->assertOk()->assertSee('View official source');

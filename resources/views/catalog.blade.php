@@ -57,7 +57,7 @@
 <a class="row" href="/search?matches=1"><x-icon name="user-circle"/>Potential matches for my study profile</a>
 @endif
 <div class="row spread">
-<h2>Search results</h2>
+<h2>Search results ({{ $items->total() }})</h2>
 <x-button secondary class="filter-toggle" data-dialog="filters"><x-icon name="sliders-horizontal" size="16"/>Filters</x-button>
 <select name="sort" aria-label="Sort results">@if(config('discovery.official'))<option value="" @selected(empty($filters['sort']))>Open first</option>@endif
 @foreach(['newest'=>'Newest','deadline'=>'Nearest deadline','relevance'=>'Relevance','updated'=>'Recently updated'] as $key=>$label)
@@ -70,12 +70,26 @@
 <article><h3>No verified openings match your filters</h3><p>Check provider pages for new announcements or browse previous scholarship cycles.</p>
 <a href="/search">All scholarships</a></article>
 @else
-<article><h3>No matching scholarships</h3><p>Try another keyword or clear your filters.</p>
+<article><h3>No matching scholarships</h3>
+@if(filled($filters['q']??null) && !empty($filters['status']))
+<p>No results for “{{ $filters['q'] }}” with the selected status.</p>
+<p><a href="{{ route('search',array_diff_key($filters,array_flip(['q','page']))) }}">Remove keyword and keep filters</a></p>
+@else
+<p>Try another keyword or clear your filters.</p>
+@endif
 <a href="/search">Clear filters</a></article>
 @endif
 @endforelse
-<div class="row">@if($items->previousPageUrl())<a href="{{ $items->previousPageUrl() }}">Previous</a>@endif
-@if($items->nextPageUrl())<a href="{{ $items->nextPageUrl() }}">Next</a>@endif</div>
+@if($items->hasPages())
+@php($left=$items->lastPage()-$items->currentPage())
+<nav class="catalog-pages" aria-label="Scholarship result pages">
+    @if($items->previousPageUrl())<a rel="prev" href="{{ $items->previousPageUrl() }}">Previous</a>@endif
+    <span aria-current="page">Page {{ $items->currentPage() }} of {{ $items->lastPage() }}
+        <small>{{ $left ? $left.($left===1?' page left':' pages left') : 'Last page' }}</small>
+    </span>
+    @if($items->nextPageUrl())<a rel="next" href="{{ $items->nextPageUrl() }}">Next</a>@endif
+</nav>
+@endif
 </section>
 </div>
 @endif

@@ -114,6 +114,11 @@ dialog{width:min(500px,calc(100% - 40px))}
 .panel{border:var(--line);padding:24px;border-radius:8px}
 .notice{background:var(--soft);padding:20px;border-radius:8px;display:grid;gap:12px}
 .results article,.results>.spread,.panel details{width:100%}
+.catalog-pages{display:grid;grid-template-columns:1fr auto 1fr;width:100%;gap:6px;background:transparent;text-align:center;color:var(--navy);font-weight:600}
+.catalog-pages span{grid-column:2;font-variant-numeric:tabular-nums}
+.catalog-pages small{display:block;font-size:13px;font-weight:400;color:#50647d}
+.catalog-pages a{min-height:44px;justify-self:start;padding:0 8px;border:var(--line);border-radius:8px;background:white;color:var(--blue)}
+.catalog-pages a[rel=next]{justify-self:end}
 .category,.panel details{border-bottom:var(--line)}
 .panel details{padding-bottom:16px}
 summary{font:600 16px/22px Inter,sans-serif;color:var(--navy);cursor:pointer}
