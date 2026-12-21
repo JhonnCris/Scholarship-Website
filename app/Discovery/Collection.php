@@ -187,11 +187,11 @@ final class Collection
             $approval = ['approval' => 'approved', 'valid_until' => $expiry];
             DB::table('scholarship_providers')->where('id', $source->provider_id)->update($approval);
             DB::table('scholarship_sources')->where('id', $source->id)->update($approval);
-            $proposal = DB::table('source_requests')->insertGetId(['source_id' => $source->id, 'requested_by' => $actor->id,
+            $proposal = DB::table('source_requests')->insertGetId(['source_id' => $source->id, 'requested_by' => $actor->getAuthIdentifier(),
                 'reviewed_url' => $source->official_url, 'permission_evidence' => 'Reviewed syndicated excerpt only from '.$feed[0],
                 'method' => 'rss', 'access_mode' => 'replay', 'interval_minutes' => $feed[3], 'adapter_version' => 'rss-v1',
                 'policy_version' => 'registry-v1', 'automatic' => false, 'expires_at' => $expiry]);
-            DB::table('source_approvals')->insert(['request_id' => $proposal, 'approved_by' => $actor->id]);
+            DB::table('source_approvals')->insert(['request_id' => $proposal, 'approved_by' => $actor->getAuthIdentifier()]);
             $run = DB::table('source_collection_runs')->insertGetId(['request_id' => $proposal, 'trigger_type' => 'manual']);
             DB::table('snapshot_receipts')->insert(['run_id' => $run, 'snapshot_id' => $id]);
             $data = ['identifier' => hash('sha256', $entry['url']), 'cycle' => 'Provider announcement',
