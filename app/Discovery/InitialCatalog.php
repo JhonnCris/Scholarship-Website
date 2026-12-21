@@ -67,6 +67,11 @@ final class InitialCatalog
 
     public static function enabled(): bool
     {
+        if (app()->environment('production')) {
+            return config('app.release_enabled') === true && config('discovery.catalog_approved') === true
+                && ! config('database.monster_staging') && self::pinned() && count(self::supplement()) === 5;
+        }
+
         return app()->environment('testing') || (config('database.monster_staging') && app()->environment('staging', 'integration'));
     }
 
@@ -148,7 +153,7 @@ final class InitialCatalog
                 }
             }
         }
-        if (! self::enabled() || ! self::pinned() || ! config('discovery.official') || config('discovery.directory_only') || ! $records || Operations::paused('publication')) {
+        if (app()->environment('production') || ! self::enabled() || ! self::pinned() || ! config('discovery.official') || config('discovery.directory_only') || ! $records || Operations::paused('publication')) {
             throw new \DomainException('Unavailable in this environment.');
         }
 

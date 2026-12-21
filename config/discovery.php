@@ -9,6 +9,7 @@ return [
     'operator' => env('PRIVACY_OPERATOR', $private['operator'] ?? null),
     'privacy_email' => env('PRIVACY_EMAIL', $private['email'] ?? null),
     'directory_only' => env('OFFICIAL_DIRECTORY_ONLY', false),
+    'catalog_approved' => env('ISKOLINK_CATALOG_APPROVED', false) === true,
     'official' => ! in_array(env('APP_ENV'), ['local', 'testing'], true) || env('OFFICIAL_CATALOG', false),
     'safety_contact' => env('PUBLIC_SAFETY_EMAIL'),
     'monitor_urls' => array_values(array_filter(array_map('trim', explode('|', env('APPROVED_MONITOR_URLS', ''))))),

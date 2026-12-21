@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Discovery\InitialCatalog;
 use App\Identity\MailjetTransport;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,12 @@ final class ReleaseAccountTest extends TestCase
         self::assertFalse(MailjetTransport::configured());
         config(['database.monster_staging' => false]);
         self::assertTrue(MailjetTransport::configured());
+        config(['discovery.catalog_approved' => false]);
+        self::assertFalse(InitialCatalog::enabled());
+        config(['discovery.catalog_approved' => true]);
+        self::assertTrue(InitialCatalog::enabled());
+        config(['initial_scholarships' => []]);
+        self::assertFalse(InitialCatalog::enabled());
     }
 
     public function test_disposable_inbox_registration_expiry_resend_throttle_and_recovery(): void

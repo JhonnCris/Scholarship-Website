@@ -60,6 +60,18 @@ jobs:
         run: APP_ENV=production APP_URL=https://qa.example.test OFFICIAL_CATALOG=false php tests/QA/release.php
       - run: php artisan migrate --seed --no-interaction
       - run: php artisan migrate --no-interaction && php artisan migrate:status
+      - name: Exercise two scheduler and queue cycles on disposable PostgreSQL
+        env:
+          CACHE_STORE: database
+          QUEUE_CONNECTION: database
+          COLLECTION_ENABLED: 'false'
+        run: |
+          for cycle in 1 2; do
+            php artisan schedule:run --no-interaction
+            php artisan queue:work database --stop-when-empty --tries=1 --max-time=30
+            php tests/QA/heartbeat.php
+            if [ "$cycle" = 1 ]; then sleep 61; fi
+          done
       - run: mkdir -p ../qa/evidence
       # The browser lifecycle commits the synthetic source and tracker used by the two-connection tests.
       - run: npx playwright test --workers=1
