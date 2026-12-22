@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\VisitorPresence;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -14,7 +15,7 @@ final class CountVisits
         $response = $next($request);
         if (! $response->isOk() || ! $request->isMethod('GET')
             || ! $request->routeIs('home', 'search', 'details', 'providers', 'help', 'terms', 'privacy.notice')
-            || \App\VisitorPresence::excluded($request) || $request->ajax() || $request->prefetch()
+            || VisitorPresence::excluded($request) || $request->ajax() || $request->prefetch()
             || ! str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')
         ) {
             return $response;

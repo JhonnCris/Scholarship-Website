@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\VisitorPresence;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -21,14 +22,14 @@ final class VisitorTest extends TestCase
         $this->withCookie(config('session.cookie'), session()->getId());
         $this->post('/visitor-presence', [], $headers)->assertNoContent();
         $this->post('/visitor-presence', [], $headers)->assertNoContent();
-        self::assertSame(1, \App\VisitorPresence::count());
+        self::assertSame(1, VisitorPresence::count());
         $this->travel(60)->seconds();
         session()->regenerate();
         $this->withCookie(config('session.cookie'), session()->getId());
         $this->post('/visitor-presence', [], $headers + ['User-Agent' => 'ExampleBot'])->assertNoContent();
-        self::assertSame(1, \App\VisitorPresence::count());
+        self::assertSame(1, VisitorPresence::count());
         $this->post('/visitor-presence', [], $headers)->assertNoContent();
-        self::assertSame(2, \App\VisitorPresence::count());
+        self::assertSame(2, VisitorPresence::count());
         $user = User::factory()->create();
         $this->actingAs($user)->getJson('/admin/visitors/active')->assertForbidden();
         DB::table('role_user')->insert(['user_id' => $user->id, 'role_id' => DB::table('roles')->where('name', 'super_administrator')->sole()->id]);

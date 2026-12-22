@@ -7,6 +7,7 @@ use App\Catalog\SavedSearches;
 use App\Identity\StudentErasure;
 use App\Identity\StudyConsent;
 use App\Operations;
+use App\VisitorPresence;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -77,7 +78,7 @@ final class OperationsController extends Controller
     {
         abort_unless($request->user()->hasPermission('view-health'), 403);
 
-        return response()->json(['active' => \App\VisitorPresence::count()])
+        return response()->json(['active' => VisitorPresence::count()])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -95,7 +96,7 @@ final class OperationsController extends Controller
             return ['date' => $date, 'visits' => $counts[$key.':visits'], 'views' => $counts[$key.':views']];
         });
 
-        $active = \App\VisitorPresence::count();
+        $active = VisitorPresence::count();
 
         return response()->view('visitors', compact('days', 'active'))->header('Cache-Control', 'private, no-store');
     }
