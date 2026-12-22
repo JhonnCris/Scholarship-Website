@@ -43,6 +43,9 @@ input,select{display:block;font:inherit;color:inherit;min-width:0}
 article{padding:16px;display:grid;gap:12px;width:700px}
 footer{padding-top:12px;border-top:var(--line)}
 footer .row{gap:8px}
+.site-disclaimer{max-width:90ch;line-height:1.6;margin:0 0 16px}
+.site-disclaimer+.row{gap:10px 20px}
+.site-disclaimer strong{color:var(--navy)}
 dialog{width:420px;padding:24px}
 dialog>*+*{margin-top:16px}
 dialog::backdrop{background:color-mix(in srgb,var(--navy) 45%,transparent)}

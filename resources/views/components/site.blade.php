@@ -38,8 +38,11 @@
 @include('beta-notice')
 {{ $slot }}
 @if(app()->environment('production'))
-<footer class="wrap row" aria-label="Help and policies">
-<a href="/help">Help and support</a><a href="/privacy-notice">Privacy Notice</a><a href="/terms">Terms and Conditions</a>
+<footer class="wrap" aria-label="Help and policies">
+<p class="muted site-disclaimer"><strong>IskoLink is a free, independent scholarship directory.</strong>
+We are not affiliated with or endorsed by any government agency, university, foundation or scholarship provider.
+Before applying, confirm deadlines, eligibility and requirements on the provider’s official website.</p>
+<div class="row"><a href="/help">Help and support</a><a href="/privacy-notice">Privacy Notice</a><a href="/terms">Terms and Conditions</a></div>
 </footer>
 @endif
 <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
