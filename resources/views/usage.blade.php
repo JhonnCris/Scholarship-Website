@@ -9,13 +9,13 @@
     @php
         $links = ['Render'=>'https://dashboard.render.com/billing#included-usage','Prisma'=>'https://console.prisma.io/','Mailjet'=>'https://app.mailjet.com/'];
         $notes = [
-            'Render'=>'Estimated web time counts up to 15 minutes between requests. Bandwidth counts Laravel responses before compression. Static files, other services and builds are excluded.',
-            'Prisma'=>'Operations count SQL queries from web requests. Scheduled tasks, other clients and other databases are excluded. Size covers this database only.',
+            'Render'=>'IskoLink service only. Bandwidth comes from service metrics. Hours use CPU sample minutes. Build estimates include rollout time. Check Render for workspace billing totals.',
+            'Prisma'=>'Operations and storage cover the IskoLink database. PostgreSQL size is used when storage is unavailable.',
             'Mailjet'=>'Sent messages for the connected API key. Statistics refresh on page load every 10 minutes and may lag. Provider billing periods can differ.',
         ];
     @endphp
-    <p>Estimates can miss usage. Check provider totals before relying on remaining capacity.
-    @if($sample) Local counters started {{ date('M j, H:i', $sample['start']) }} UTC and can reset on restart or deployment.@endif</p>
+    <p>Render and Prisma sync every 30 minutes while the laptop is online and signed in. Readings older than 65 minutes are marked stale.
+    @if(array_diff(['hours','bandwidth','build','operations'], array_keys($synced))) Partial estimates use local web activity and can reset on deployment.@endif</p>
     @foreach($groups as $provider=>$meters)
     <section class="sheet">
         <div class="sheet-head"><h2>{{ $provider }}</h2><a class="desk-link" target="_blank" rel="noopener noreferrer" href="{{ $links[$provider] }}">Open {{ $provider }} <x-icon name="arrow-square-out" size="16"/></a></div>
@@ -23,7 +23,7 @@
         @foreach($meters as $meter)
             @php
                 $percent = $meter['percent'];
-                $precision = $meter['unit']==='GB'?3:($meter['unit']==='h'?1:0);
+                $precision = in_array($meter['unit'], ['GB','GiB'])?3:($meter['unit']==='h'?1:0);
                 $level = $percent===null?'missing':($percent>=95?'critical':($percent>=80?'warning':'normal'));
             @endphp
             <div class="usage-meter {{ $level }}">
@@ -42,7 +42,7 @@
         <p class="usage-note">{{ $notes[$provider] }}</p>
     </section>
     @endforeach
-    @if(auth()->user()->hasRole('super_administrator'))
+    @if(auth()->user()->hasRole('super_administrator') && array_diff(['hours','bandwidth','build','operations'], array_keys($synced)))
     <details class="sheet">
         <summary>Update provider readings</summary>
         <form action="{{ route('usage.save') }}" method="post" class="stack">
@@ -50,6 +50,7 @@
             <p>Enter current month totals from Render Billing and Prisma Usage. Blank fields keep previous readings. Sign in within five minutes before saving.</p>
             <div class="usage-grid">
             @foreach(['hours'=>'Render hours','bandwidth'=>'Render bandwidth (GB)','build'=>'Render build minutes','operations'=>'Prisma operations'] as $key=>$label)
+                @continue(isset($synced[$key]))
                 <label>{{ $label }}<input type="number" min="0" step="{{ $key==='operations'?'1':'any' }}" name="{{ $key }}" value="{{ old($key) }}" placeholder="{{ $saved[$key]['value']??'Enter total' }}"></label>
             @endforeach
             </div>

@@ -15,7 +15,7 @@ final class UsageController extends Controller
         'bandwidth' => ['Render', 'Outbound bandwidth', 5, 'GB'],
         'build' => ['Render', 'Build minutes', 500, 'min'],
         'operations' => ['Prisma', 'Database operations', 200000, ''],
-        'storage' => ['Prisma', 'Database size', 2, 'GB'],
+        'storage' => ['Prisma', 'Database size', 2, 'GiB'],
         'daily' => ['Mailjet', 'Emails today', 200, ''],
         'monthly' => ['Mailjet', 'Emails this month', 6000, ''],
     ];
@@ -91,20 +91,27 @@ final class UsageController extends Controller
         $saved = Cache::get($this->key(), []);
         $sample = UsageMeter::sample();
         $mail = $this->mail();
-        $size = DB::selectOne('select pg_database_size(current_database()) as bytes')->bytes / 1e9;
+        $synced = Cache::store('database')->get('usage:providers:'.now('UTC')->format('Y-m'), []);
         $groups = [];
         foreach (self::LIMITS as $id => [$provider,$label,$limit,$unit]) {
             $reading = $saved[$id] ?? null;
             $value = $reading['value'] ?? null;
             $at = $reading['at'] ?? null;
             $source = $reading ? 'Manual' : 'No reading';
-            if (isset($sample[$id])) {
+            if (isset($synced[$id])) {
+                $value = $synced[$id]['value'];
+                $at = $synced[$id]['at'];
+                $source = in_array($id, ['hours', 'build'], true) ? 'Render estimate' : $provider.' API';
+                if (now()->timestamp - $at > 3900) {
+                    $source .= ' · Stale';
+                }
+            } elseif (isset($sample[$id])) {
                 $same = $reading && $reading['start'] === $sample['start'];
                 $value = ($value ?? 0) + $sample[$id] - ($same ? $reading['offset'] : 0);
                 $source = $same ? 'Estimate from reading' : 'Partial estimate';
                 $at ??= $sample['start'];
             } elseif ($id === 'storage') {
-                $value = $size;
+                $value = DB::selectOne('select pg_database_size(current_database()) as bytes')->bytes / 1073741824;
                 $source = 'PostgreSQL';
                 $at = time();
             } elseif (in_array($id, ['daily', 'monthly'], true)) {
@@ -116,6 +123,6 @@ final class UsageController extends Controller
             $groups[$provider][] = compact('id', 'label', 'unit', 'limit', 'value', 'source', 'at', 'percent');
         }
 
-        return view('usage', compact('groups', 'sample', 'saved'));
+        return view('usage', compact('groups', 'synced', 'saved'));
     }
 }
