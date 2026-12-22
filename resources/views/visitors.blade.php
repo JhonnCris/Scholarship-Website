@@ -1,6 +1,6 @@
 <x-admin title="Visitors">
 <main id="content" class="recommendations stack desk">
-    <div><h1>Visitors</h1><p>Public site activity as of {{ now('Asia/Manila')->format('M j, Y · g:i A') }} Manila time.</p></div>
+    <div><h1>Visitors</h1><p>Public site activity as of <span data-as-of>{{ $asOf }}</span> Manila time.</p></div>
     <section class="sheet presence" data-active-url="{{ route('visitors.active', [], false) }}">
         <div>
             <h2>Active now</h2>
@@ -13,7 +13,7 @@
         <div class="sheet-head"><h2><x-icon name="user-circle"/>Traffic overview</h2>
             <a class="desk-link" href="{{ route('visitors') }}">Refresh counts</a>
         </div>
-        <dl class="catalog-data">
+        <dl class="catalog-data" data-totals>
             <div><dt>Visits today</dt><dd>{{ number_format($days[0]['visits'] ?? 0) }}</dd></div>
             <div><dt>Page views today</dt><dd>{{ number_format($days[0]['views'] ?? 0) }}</dd></div>
             <div><dt>Visits in 7 days</dt><dd>{{ number_format($days->sum('visits')) }}</dd></div>
@@ -27,10 +27,10 @@
             <tbody>
             @foreach($days as $day)
                 <tr>
-                    <th scope="row">{{ $loop->first ? 'Today' : $day['date']->format('D, M j') }}</th>
+                    <th scope="row">{{ $loop->first ? 'Today' : $day['date'] }}</th>
                     <td>
                         <meter aria-hidden="true" min="0" max="{{ max(1,$days->max('visits')) }}" value="{{ $day['visits'] ?? 0 }}"></meter>
-                        {{ isset($day['visits']) ? number_format($day['visits']) : '—' }}
+                        <span>{{ isset($day['visits']) ? number_format($day['visits']) : '—' }}</span>
                     </td>
                     <td>{{ isset($day['views']) ? number_format($day['views']) : '—' }}</td>
                 </tr>

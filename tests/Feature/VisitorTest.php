@@ -36,9 +36,9 @@ final class VisitorTest extends TestCase
         $this->withSession(['staff_id' => $user->id])->get('/help')->assertDontSee('visitor-presence');
         $this->travel(61)->seconds();
         $this->post('/visitor-presence', [], $headers)->assertNoContent();
-        $this->getJson('/admin/visitors/active')->assertOk()->assertExactJson(['active' => 1]);
+        $this->getJson('/admin/visitors/active')->assertOk()->assertJsonPath('active', 1);
         $this->travel(60)->seconds();
-        $this->getJson('/admin/visitors/active')->assertOk()->assertExactJson(['active' => 0]);
+        $this->getJson('/admin/visitors/active')->assertOk()->assertJsonPath('active', 0);
     }
 
     public function test_daily_visits_and_page_views_are_aggregate_and_staff_only(): void
@@ -62,5 +62,9 @@ final class VisitorTest extends TestCase
         $this->withSession(['staff_id' => $user->id])->get('/help')->assertOk();
         $this->get('/admin/visitors')->assertOk()->assertSee('Traffic overview')
             ->assertDontSee($user->email)->assertViewHas('days', fn ($days) => $days->count() === 7 && $days->sum('views') === 3);
+        $this->getJson('/admin/visitors/active')->assertOk()->assertJsonCount(7, 'days')
+            ->assertJsonPath('days.0.visits', 1)->assertJsonPath('days.0.views', 1)
+            ->assertJsonPath('days.1.views', 2)->assertJsonPath('days.2.views', null)
+            ->assertJsonStructure(['active', 'asOf'])->assertDontSee($user->email);
     }
 }

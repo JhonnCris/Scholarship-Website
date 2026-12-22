@@ -74,18 +74,11 @@ final class OperationsController extends Controller
         return response()->view('privacy', compact('pending', 'matching', 'hasStudy', 'reviewed'))->header('Cache-Control', 'private, no-store');
     }
 
-    public function activeVisitors(Request $request)
-    {
-        abort_unless($request->user()->hasPermission('view-health'), 403);
-
-        return response()->json(['active' => VisitorPresence::count()])
-            ->header('Cache-Control', 'private, no-store');
-    }
-
     public function visitors(Request $request)
     {
         abort_unless($request->user()->hasPermission('view-health'), 403);
-        $today = now('Asia/Manila')->startOfDay();
+        $updated = now('Asia/Manila');
+        $today = $updated->copy()->startOfDay();
         $dates = collect(range(0, 6))->map(fn ($i) => $today->copy()->subDays($i));
         $counts = Cache::many($dates->flatMap(fn ($date) => [
             "traffic:{$date->toDateString()}:visits", "traffic:{$date->toDateString()}:views",
@@ -93,12 +86,18 @@ final class OperationsController extends Controller
         $days = $dates->map(function ($date) use ($counts) {
             $key = 'traffic:'.$date->toDateString();
 
-            return ['date' => $date, 'visits' => $counts[$key.':visits'], 'views' => $counts[$key.':views']];
+            return ['date' => $date->format('D, M j'), 'visits' => $counts[$key.':visits'], 'views' => $counts[$key.':views']];
         });
 
         $active = VisitorPresence::count();
 
-        return response()->view('visitors', compact('days', 'active'))->header('Cache-Control', 'private, no-store');
+        $asOf = $updated->format('M j, Y · g:i:s A');
+        $traffic = compact('days', 'active', 'asOf');
+        $response = $request->routeIs('visitors.active')
+            ? response()->json($traffic)
+            : response()->view('visitors', $traffic);
+
+        return $response->header('Cache-Control', 'private, no-store');
     }
 
     public function dashboard(Request $request, Catalog $catalog)

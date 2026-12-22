@@ -386,16 +386,30 @@ if (presence || livePanel) {
             });
             if (!response.ok) throw new Error();
             if (livePanel) {
-                const {active} = await response.json();
-                if (!Number.isInteger(active) || active < 0) throw new Error();
+                const {active, days, asOf} = await response.json();
+                if (!Number.isInteger(active) || active < 0 || days?.length !== 7 || !asOf) throw new Error();
+                const sum = key => days.reduce((total, day) => total + (day[key] ?? 0), 0);
+                const totals = [days[0].visits ?? 0, days[0].views ?? 0, sum('visits'), sum('views')];
+                const peak = Math.max(1, ...days.map(day => day.visits ?? 0));
+                document.querySelectorAll('[data-totals] dd').forEach((cell, i) => {
+                    cell.textContent = totals[i].toLocaleString('en-PH');
+                });
+                document.querySelectorAll('.traffic tbody tr').forEach((row, i) => {
+                    const day = days[i];
+                    const meter = row.querySelector('meter');
+                    meter.max = peak;
+                    meter.value = day.visits ?? 0;
+                    row.cells[0].textContent = i === 0 ? 'Today' : day.date;
+                    row.cells[1].querySelector('span').textContent = day.visits?.toLocaleString('en-PH') ?? '—';
+                    row.cells[2].textContent = day.views?.toLocaleString('en-PH') ?? '—';
+                });
+                document.querySelector('[data-as-of]').textContent = asOf;
                 count.textContent = active.toLocaleString('en-PH');
                 delete status.dataset.paused;
-                status.textContent = 'Updated ' + new Date().toLocaleTimeString('en-PH', {
-                    timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', second: '2-digit',
-                }) + ' PHT · Every 30 seconds';
+                status.textContent = 'All counts update every 30 seconds';
             }
         } catch {
-            pause('Live count unavailable. Retrying in 30 seconds.');
+            pause('Updates unavailable. Retrying in 30 seconds.');
         } finally {
             pending = false;
         }

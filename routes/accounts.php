@@ -112,7 +112,7 @@ Route::middleware(['auth', PrivilegedSession::class])->controller(SourceControll
     Route::post('/admin/sources', 'change')->middleware('throttle:20,1,sources');
 });
 Route::middleware(['auth', PrivilegedSession::class])->controller(OperationsController::class)->group(function () {
-    Route::get('/admin/visitors/active', 'activeVisitors')->name('visitors.active');
+    Route::get('/admin/visitors/active', 'visitors')->name('visitors.active');
     Route::get('/admin/visitors', 'visitors')->name('visitors');
     Route::get('/admin/operations', 'dashboard')->name('operations');
     Route::post('/admin/operations', 'decide')->middleware('throttle:30,1,operations');
