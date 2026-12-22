@@ -15,13 +15,13 @@ $mailReady = \App\Identity\MailjetTransport::available();
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#142B4A">
-<link rel="icon" href="/graduation-cap.svg" type="image/svg+xml">
+<link rel="icon" href="/iskolink.svg" type="image/svg+xml">
 <title>{{ $title }} · IskoLink</title>
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body @class(['accounts','auth-page'=>!!$button || $page==='verify'])>
 <header>
-<a href="/" class="wordmark">IskoLink.</a>
+<a href="/" class="wordmark"><img src="/iskolink.svg" alt="" width="36" height="36">IskoLink.</a>
 <a class="browse-link" href="/"><x-icon name="arrow-left" size="16"/>Back to home</a>
 </header>
 <main>

@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <link rel="icon" href="/graduation-cap.svg">
+    <link rel="icon" href="/iskolink.svg">
     <title>{{ $title }} · IskoLink Admin</title>
     @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
@@ -13,17 +13,15 @@
 <a class="admin-skip" href="#content">Skip to content</a>
 @if($access)
     <div class="access-brand">
-        <a href="/" class="admin-logo"><x-icon name="graduation-cap"/>IskoLink.</a>
+        <a href="/" class="admin-logo"><img src="/iskolink.svg" alt="" width="36" height="36">IskoLink.</a>
         <p>Scholarship administration</p>
     </div>
 @else
+    <button type="button" class="review-bell" data-dialog="review-alerts" data-alert-url="{{ route('staff.scholarship-notifications', [], false) }}" aria-haspopup="dialog" aria-label="Scholarship notifications">
+        <x-icon name="bell-simple"/><span data-alert-total hidden aria-hidden="true"></span>
+    </button>
     <aside class="admin-rail">
-        <div class="admin-brand">
-            <a href="/admin" class="admin-logo"><x-icon name="graduation-cap"/>IskoLink.</a>
-            <button type="button" class="review-bell" data-dialog="review-alerts" data-alert-url="{{ route('staff.scholarship-notifications', [], false) }}" aria-haspopup="dialog" aria-label="Scholarship notifications">
-                <x-icon name="bell-simple"/><span data-alert-total hidden aria-hidden="true"></span>
-            </button>
-        </div>
+        <a href="/admin" class="admin-logo"><img src="/iskolink.svg" alt="" width="36" height="36">IskoLink.</a>
         <button class="admin-menu" type="button" hidden aria-controls="admin-nav admin-actions" aria-expanded="false">Menu <x-icon name="caret-down"/></button>
         <nav id="admin-nav" aria-label="Administration">
             @foreach([

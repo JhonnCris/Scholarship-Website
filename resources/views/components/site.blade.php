@@ -8,13 +8,14 @@
 @unless(\App\VisitorPresence::excluded(request()) || $active==='Administration')
 <meta name="visitor-presence" content="{{ csrf_token() }}" data-url="{{ route('presence', [], false) }}">
 @endunless
-<link rel="icon" href="/graduation-cap.svg" type="image/svg+xml">
+<link rel="icon" href="/iskolink.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/iskolink-192.png">
 <title>{{ $active }} · IskoLink</title><link rel="manifest" href="/manifest.webmanifest">
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head><body class="public-site">
 <header @class(['site-header'=>$active!=='Administration'])>
 @if($active==='Notifications')<a class="inbox-back" href="/profile" aria-label="Back to profile"><x-icon name="arrow-left"/></a>@endif
-<a class="wordmark" href="/">IskoLink.</a>
+<a class="wordmark" href="/"><img src="/iskolink.svg" alt="" width="36" height="36">IskoLink.</a>
 @if($active==='Administration')
 <a href="/admin">Administration</a>
 @else
