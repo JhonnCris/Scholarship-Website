@@ -185,6 +185,11 @@ header:has(.inbox-back){min-height:80px;padding:16px 40px;gap:24px}
 .btn .icon,.badge .icon,.browse-link .icon{color:inherit}
 .btn:not(.secondary):enabled:hover,a.btn:not(.secondary):hover{background:#1c498e;text-decoration:none}
 .btn.secondary:hover{background:var(--canvas)}
+.public-site>.site-header{position:sticky;top:0;z-index:11}
+html:has(.public-site>.site-header){--site-header-height:76px;scroll-padding-top:calc(var(--site-header-height) + 12px)}
+@media(max-width:900px){
+ html:has(.public-site>.site-header){--site-header-height:64px;scroll-padding-bottom:88px}
+}
 .public-site .site-header,.auth-page header{background:white;min-height:76px;padding:14px max(40px,calc((100% - 1200px)/2));border-bottom:var(--line);gap:56px}
 .site-header .wordmark,.auth-page .wordmark{letter-spacing:-1px}
 .site-header .student a,.site-header .account a{font:550 14px/20px Inter,sans-serif}
@@ -428,7 +433,7 @@ dialog .dialog-actions .btn{width:auto;min-width:92px;min-height:44px;padding:10
  dialog .dialog-actions .btn{flex:1 1 auto;padding-inline:12px}
 }
 /* Keep filter controls in reach, even with a long list of regions. */
-.filter-panel{position:sticky;top:12px;min-width:0}
+.filter-panel{position:sticky;top:calc(var(--site-header-height,0px) + 12px);min-width:0}
 #filter-body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 24px);padding:0;border-radius:12px}
 .filter-head,.filter-actions{padding:12px 18px;gap:10px}
 .filter-head{border-bottom:var(--line)}
@@ -556,7 +561,7 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 }
 /* Student actions */
 #feedback,.action-feedback{position:fixed;z-index:10;bottom:26px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 18px;background:var(--navy);color:white;border-radius:10px;box-shadow:0 6px 24px #142b4a22}
-.action-feedback{position:sticky;top:0;left:auto;transform:none;width:100%;max-width:100%}
+.action-feedback{position:sticky;top:var(--site-header-height,0px);left:auto;transform:none;width:100%;max-width:100%}
 #feedback:empty,.action-feedback:empty{padding:0;box-shadow:none}
 #feedback.failed,.action-feedback.failed{background:var(--danger)}
 [aria-busy=true] button,button:disabled{opacity:.68;cursor:wait}
