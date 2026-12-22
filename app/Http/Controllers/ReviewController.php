@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Catalog\Announcements;
 use App\Catalog\Catalog;
 use App\Catalog\Outbound;
+use App\Discovery\FeedInbox;
 use App\Discovery\InitialCatalog;
 use App\Discovery\OfficialCalls;
 use App\Discovery\ReviewEvidence;
@@ -26,6 +27,31 @@ final class ReviewController extends Controller
         'quarantine' => 'suspend-listing', 'suspend' => 'suspend-listing', 'remove' => 'remove-listing', 'unpublish' => 'remove-listing',
         'request' => 'request-restoration', 'restore' => 'approve-trust-change'];
 
+    public function notifications(Request $request)
+    {
+        [, $pending] = $this->reviewQueues();
+
+        return response()->json([
+            'discoveries' => $request->user()->hasPermission('manage-sources') ? FeedInbox::pending()->count() : null,
+            'pending' => $pending->count(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function reviewQueues(): array
+    {
+        $rows = DB::table('scholarship_revisions as r')->leftJoin('publication_state as p', 'p.scholarship_id', '=', 'r.scholarship_id')
+            ->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
+            ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')
+            ->join('scholarship_providers as provider', 'provider.id', '=', 'src.provider_id')
+            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->where('provider.name', 'not like', 'DEMO · %'));
+        $rejected = "EXISTS (SELECT FROM review_actions a WHERE a.revision_id=r.id AND a.action IN ('reject','merge'))";
+        $pending = (clone $rows)->where(fn ($q) => $q->whereNull('p.status')->orWhere('p.status', 'draft')->orWhereColumn('r.revision_number', '>', 'p.revision_number'))
+            ->whereRaw('r.revision_number=(SELECT max(revision_number) FROM scholarship_revisions WHERE scholarship_id=r.scholarship_id)')
+            ->whereRaw("NOT $rejected");
+
+        return [$rows, $pending, $rejected];
+    }
+
     public function index(Request $request)
     {
         $state = $request->query('state', 'pending');
@@ -36,17 +62,7 @@ final class ReviewController extends Controller
             $state = 'archived';
         }
         [$sql, $bindings] = Catalog::availability();
-        $rows = DB::table('scholarship_revisions as r')->leftJoin('publication_state as p', 'p.scholarship_id', '=', 'r.scholarship_id')
-            ->join('source_snapshots as e', 'e.id', '=', 'r.snapshot_id')
-            ->join('scholarship_sources as src', 'src.id', '=', 'e.source_id')
-            ->join('scholarship_providers as provider', 'provider.id', '=', 'src.provider_id')
-            ->when(config('discovery.directory_only') || config('discovery.official'), fn ($q) => $q->where('provider.name', 'not like', 'DEMO · %'))
-            ->select('r.title', 'r.id', 'r.revision_number', 'p.status', 'provider.name')
-            ->selectRaw("$sql AS availability", $bindings);
-        $rejected = "EXISTS (SELECT FROM review_actions a WHERE a.revision_id=r.id AND a.action IN ('reject','merge'))";
-        $pending = (clone $rows)->where(fn ($q) => $q->whereNull('p.status')->orWhere('p.status', 'draft')->orWhereColumn('r.revision_number', '>', 'p.revision_number'))
-            ->whereRaw('r.revision_number=(SELECT max(revision_number) FROM scholarship_revisions WHERE scholarship_id=r.scholarship_id)')
-            ->whereRaw("NOT $rejected");
+        [$rows, $pending, $rejected] = $this->reviewQueues();
         $pendingCount = $pending->count();
         if ($state === 'pending') {
             $rows = $pending;
@@ -58,7 +74,9 @@ final class ReviewController extends Controller
         if ($application !== 'all') {
             $rows->whereRaw("($sql) = ?", [...$bindings, $application]);
         }
-        $items = $rows->orderByDesc('r.id')->simplePaginate(20)->appends(compact('state', 'application'));
+        $items = $rows->select('r.title', 'r.id', 'r.revision_number', 'p.status', 'provider.name')
+            ->selectRaw("$sql AS availability", $bindings)
+            ->orderByDesc('r.id')->simplePaginate(20)->appends(compact('state', 'application'));
 
         return response()->view('reviews', compact('items', 'state', 'application', 'pendingCount'))->header('Cache-Control', 'private, no-store');
     }

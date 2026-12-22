@@ -18,7 +18,12 @@
     </div>
 @else
     <aside class="admin-rail">
-        <a href="/admin" class="admin-logo"><x-icon name="graduation-cap"/>IskoLink.</a>
+        <div class="admin-brand">
+            <a href="/admin" class="admin-logo"><x-icon name="graduation-cap"/>IskoLink.</a>
+            <button type="button" class="review-bell" data-dialog="review-alerts" data-alert-url="{{ route('staff.scholarship-notifications', [], false) }}" aria-haspopup="dialog" aria-label="Scholarship notifications">
+                <x-icon name="bell-simple"/><span data-alert-total hidden aria-hidden="true"></span>
+            </button>
+        </div>
         <button class="admin-menu" type="button" hidden aria-controls="admin-nav admin-actions" aria-expanded="false">Menu <x-icon name="caret-down"/></button>
         <nav id="admin-nav" aria-label="Administration">
             @foreach([
@@ -41,6 +46,13 @@
             <button type="button" data-dialog="logout"><x-icon name="sign-out"/>Sign out</button>
         </div>
     </aside>
+    <x-dialog id="review-alerts" title="Scholarship notifications">
+        <p data-alert-status>Checking review queues…</p>
+        @if(auth()->user()->hasPermission('manage-sources'))
+            <a class="review-alert" href="/admin/sources"><x-icon name="compass"/><span>New discoveries<small>Check announcements from official sources</small></span><strong data-discoveries>—</strong></a>
+        @endif
+        <a class="review-alert" href="{{ route('reviews', ['state'=>'pending']) }}"><x-icon name="clipboard-text"/><span>Pending approval<small>Review listings before publication</small></span><strong data-pending>—</strong></a>
+    </x-dialog>
     <x-dialog id="logout" title="Sign out of administration?">
         <p>You’ll need your password and a new authenticator code to return.</p>
         <form action="{{ route('logout') }}" method="post">@csrf<x-dialog-actions><x-button type="submit">Sign out</x-button></x-dialog-actions></form>

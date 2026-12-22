@@ -96,6 +96,7 @@ Route::middleware(['guest', 'signed', 'throttle:10,1,enroll'])->group(function (
     Route::post('/staff/enroll/{invitation}', [InvitationController::class, 'accept'])->whereUuid('invitation');
 });
 Route::middleware(['auth', PrivilegedSession::class])->controller(ReviewController::class)->group(function () {
+    Route::get('/admin/scholarship-notifications', 'notifications')->name('staff.scholarship-notifications');
     Route::get('/admin/reviews', 'index')->name('reviews');
     Route::get('/admin/reviews/bulk', 'previewBulk')->middleware('throttle:15,1,review-preview')->name('reviews.preview');
     Route::post('/admin/reviews/bulk', 'bulk')->middleware('throttle:5,1,review-bulk')->name('reviews.bulk');

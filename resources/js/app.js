@@ -354,6 +354,70 @@ if (directory) {
     });
 }
 
+const reviewBell = document.querySelector('[data-alert-url]');
+if (reviewBell) {
+    const panel = document.getElementById('review-alerts');
+    const badge = reviewBell.querySelector('[data-alert-total]');
+    const status = panel.querySelector('[data-alert-status]');
+    const discoveries = panel.querySelector('[data-discoveries]');
+    const pending = panel.querySelector('[data-pending]');
+    let previous;
+    let loading = false;
+    let lastCheck = 0;
+    let lastInteraction = Date.now();
+    const refresh = async () => {
+        if (loading || document.hidden || Date.now() - lastInteraction >= 300000) return;
+        loading = true;
+        lastCheck = Date.now();
+        try {
+            const response = await fetch(reviewBell.dataset.alertUrl, {
+                headers: {Accept:'application/json', 'X-Requested-With':'XMLHttpRequest'},
+                cache:'no-store', redirect:'error', signal:AbortSignal.timeout(10000),
+            });
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            const found = discoveries ? data.discoveries : 0;
+            if (![found, data.pending].every(n => Number.isInteger(n) && n >= 0)) throw new Error();
+            const total = found + data.pending;
+            badge.hidden = total === 0;
+            badge.textContent = total > 99 ? '99+' : total;
+            reviewBell.setAttribute('aria-label', 'Scholarship notifications, ' + total + ' awaiting review');
+            if (discoveries) discoveries.textContent = found;
+            pending.textContent = data.pending;
+            status.textContent = total ? 'Choose a queue to review outstanding items.' : 'You’re all caught up.';
+            if (previous && !document.querySelector('dialog[open]')) {
+                const changes = [];
+                if (found > previous.found) changes.push('New scholarship discoveries');
+                if (data.pending > previous.pending) changes.push('Scholarships awaiting approval');
+                if (changes.length) notify(changes.join(' · ') + '. Check the notification bell.');
+            }
+            previous = {found, pending:data.pending};
+        } catch {
+            status.textContent = 'Counts unavailable. Open a queue to check its latest listings.';
+            badge.hidden = true;
+            reviewBell.setAttribute('aria-label', 'Scholarship notifications, counts unavailable');
+            if (discoveries) discoveries.textContent = '—';
+            pending.textContent = '—';
+        } finally {
+            loading = false;
+        }
+    };
+    const resume = () => {
+        if (document.hidden) return;
+        lastInteraction = Date.now();
+        if (lastInteraction - lastCheck >= 60000) refresh();
+    };
+    for (const event of ['pointerdown','keydown','scroll','visibilitychange']) {
+        document.addEventListener(event, resume, {passive:true});
+    }
+    reviewBell.addEventListener('click', () => {
+        lastInteraction = Date.now();
+        if (lastInteraction - lastCheck > 3000) refresh();
+    });
+    window.setInterval(refresh, 60000);
+    refresh();
+}
+
 const presence = document.querySelector('meta[name="visitor-presence"]');
 const livePanel = document.querySelector('[data-active-url]');
 if (presence || livePanel) {

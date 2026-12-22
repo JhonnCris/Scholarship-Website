@@ -42,10 +42,13 @@ final class DiscoveryQueueTest extends TestCase
         $ids = FeedInbox::pending()->orderBy('snap.id')->pluck('snap.id');
         self::assertCount(4, $ids);
         $this->get('/search')->assertDontSee('Sample Scholarship');
+        $this->getJson('/admin/scholarship-notifications')->assertUnauthorized();
         $this->actingAs($student)->get('/search')->assertOk()->assertDontSee('Back to admin');
+        $this->getJson('/admin/scholarship-notifications')->assertForbidden();
         $this->actingAs($student)->post('/admin/sources/feed/'.$ids[0], ['confirm' => 1, 'decision' => 'accept'])->assertForbidden();
         $this->actingAs($admin)->withSession(['staff_id' => $admin->id, 'staff_verified_at' => time()]);
         $this->get('/admin')->assertOk()->assertSee('new scholarship announcements');
+        $before = $this->getJson('/admin/scholarship-notifications')->assertOk()->assertJsonPath('discoveries', 4)->json('pending');
         $this->get('/admin/sources')->assertOk()->assertSee('Import blocked')->assertSee('2031-03-05');
         foreach ([1, 2] as $index) {
             $this->post('/admin/sources/feed/'.$ids[$index], ['confirm' => 1, 'decision' => 'accept'])->assertStatus(409);
@@ -54,6 +57,7 @@ final class DiscoveryQueueTest extends TestCase
             $this->post('/admin/sources/feed/'.$ids[$index], ['confirm' => 1, 'decision' => $action])->assertRedirect('/admin/sources');
         }
         self::assertSame(0, FeedInbox::pending()->count());
+        $this->getJson('/admin/scholarship-notifications')->assertExactJson(['discoveries' => 0, 'pending' => $before + 1]);
         $this->post('/admin/sources/feed/'.$ids[0], ['confirm' => 1, 'decision' => 'accept'])->assertStatus(409);
         self::assertTrue(InitialCatalog::collected($ids[0]));
         $revision = DB::table('scholarship_revisions')->where('snapshot_id', $ids[0])->sole();
@@ -107,6 +111,7 @@ final class DiscoveryQueueTest extends TestCase
         $this->actingAs($student)->post($review, ['action' => 'publish'])->assertForbidden();
         $this->actingAs($admin)->withSession(['staff_id' => $admin->id, 'staff_verified_at' => time()]);
         $this->get('/admin')->assertOk()->assertSee('New scholarships for review')->assertSee($item['name']);
+        $beforePublish = $this->getJson('/admin/scholarship-notifications')->assertOk()->json('pending');
         $view = $this->get($review)->assertOk();
         $link = DB::table('scholarship_links')->where('revision_id', $revision->id)->sole();
         $this->post($review.'/destination', ['stamp' => $view->viewData('stamp'), 'confirm' => 1, 'link' => $link->id])->assertRedirect();
@@ -114,6 +119,7 @@ final class DiscoveryQueueTest extends TestCase
         $this->post($review, ['action' => 'publish', 'previous' => 0, 'confirm' => 1, 'notes' => 'Verified synthetic fixture',
             'stamp' => $view->viewData('stamp'), 'checks' => array_fill_keys($view->viewData('checks'), 1)])->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/admin')->assertOk()->assertDontSee($item['name']);
+        $this->getJson('/admin/scholarship-notifications')->assertJsonPath('pending', $beforePublish - 1);
         $this->get('/scholarships/'.$slug)->assertOk()->assertSee($item['name']);
         $this->assertDatabaseHas('review_actions', ['revision_id' => $revision->id, 'actor_id' => $admin->id, 'action' => 'publish']);
     }
