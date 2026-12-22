@@ -719,6 +719,9 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .admin-ui main>[role=alert],.admin-ui p[role=alert]{color:#912c2c;background:#fff2f1}
 .admin-heading,.admin-user,.admin-list .event-row,.admin-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .admin-heading p{margin-top:8px}
+@media(min-width:851px){
+ .admin-heading>[data-dialog="invite"]{align-self:flex-start}
+}
 .admin-shortcuts,.admin-columns{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .admin-shortcuts>a{display:flex;align-items:center;padding:20px;gap:14px;color:var(--navy);font-weight:650;text-decoration:none;font-size:16px}
 .admin-shortcuts>a:hover{border-color:var(--accent)}
