@@ -31,6 +31,7 @@ export function enhance(dialog) {
     const form = document.querySelector('#catalog');
     const template = document.querySelector('#public-card');
     const results = template.parentElement;
+    const original = results.querySelector('article');
     const heading = results.querySelector('h2');
     const initialOpen = heading.closest('form').querySelector('h1').textContent.trim()==='Open scholarships';
     let generation = 0;
@@ -43,7 +44,7 @@ export function enhance(dialog) {
     }
     const url = params => '/search?' + params.toString();
     function card(row, params) {
-        const element = template.content.querySelector('article').cloneNode(true);
+        const element = original.cloneNode(true);
         const type = element.querySelector('.listing-type');
         const icon = template.content.querySelector('[data-type="'+Number(row.type_id)+'"] svg');
         type.replaceChildren();

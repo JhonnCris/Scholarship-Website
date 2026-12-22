@@ -63,9 +63,8 @@
 @foreach(['newest'=>'Newest','deadline'=>'Nearest deadline','relevance'=>'Relevance','updated'=>'Recently updated'] as $key=>$label)
 <option value="{{ $key }}" @selected(($filters['sort']??'')===$key)>{{ $label }}</option>@endforeach</select>
 </div>
-@if(!app()->environment('staging') && !request()->attributes->has('betaGuest'))
+@if($items->isNotEmpty() && !app()->environment('staging') && !request()->attributes->has('betaGuest'))
 <template id="public-card">
-    <x-listing type="Foundation" title="" provider="" category="" summary="" deadline="" details="/search"/>
     @foreach($options['type'] as $id=>$name)<span data-type="{{ $id }}"><x-provider-icon :type="$name" size="20"/></span>@endforeach
 </template>
 @endif
