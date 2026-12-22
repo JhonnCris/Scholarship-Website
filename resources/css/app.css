@@ -668,7 +668,13 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .admin-ui .review-bell .icon{width:23px;height:23px}
 .review-bell [data-alert-total]{position:absolute;top:-5px;right:-6px;background:#ffd475;color:#142b4a;border:2px solid #fff;border-radius:14px;padding:1px 5px;font:700 12px/16px Inter,sans-serif}
 @media(min-width:851px) and (max-width:1570px){
- .review-bell~main>:first-child{max-width:calc(100% - 66px)}
+ .review-bell~main>:first-child:not(.admin-heading){max-width:calc(100% - 66px)}
+ /* Reserve the bell gutter across the entire overview so its right edges line up. */
+ .review-bell~main:has(>.admin-heading){
+  --outer-space:max(0px,(100vw - 256px - 1216px)/2);
+  padding-top:clamp(24px,4vw,56px);
+  padding-right:max(56px,calc(2.4vw + 44px + 16px - var(--outer-space)));
+ }
 }
 @media(max-width:415px){
  .public-site .site-header{gap:8px;padding-inline:12px}
@@ -719,9 +725,7 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .admin-ui main>[role=alert],.admin-ui p[role=alert]{color:#912c2c;background:#fff2f1}
 .admin-heading,.admin-user,.admin-list .event-row,.admin-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .admin-heading p{margin-top:8px}
-@media(min-width:851px){
- .admin-heading>[data-dialog="invite"]{align-self:flex-start}
-}
+.admin-heading>[data-dialog="invite"]{align-self:flex-start;margin-left:auto}
 .admin-shortcuts,.admin-columns{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .admin-shortcuts>a{display:flex;align-items:center;padding:20px;gap:14px;color:var(--navy);font-weight:650;text-decoration:none;font-size:16px}
 .admin-shortcuts>a:hover{border-color:var(--accent)}
