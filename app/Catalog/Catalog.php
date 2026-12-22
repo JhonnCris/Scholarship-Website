@@ -132,7 +132,7 @@ final class Catalog
     public function options(): array
     {
         // Reference labels are public and stable. Never cache decisions, listings or user data.
-        if (config('database.monster_staging')) {
+        if (app()->environment('production') || config('database.monster_staging')) {
             return Cache::store('file')->remember(
                 'catalog.options.'.config('database.connections.pgsql.database'), 300, fn () => $this->referenceOptions()
             );

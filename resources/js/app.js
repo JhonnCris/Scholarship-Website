@@ -424,7 +424,8 @@ if (presence || livePanel) {
     const status = livePanel?.querySelector('[data-live-status]');
     const count = livePanel?.querySelector('[data-active-count]');
     let lastActivity = Date.now();
-    let lastSent = 0;
+    // A counted page already refreshed presence and persisted the encrypted session.
+    let lastSent = presence?.hasAttribute('data-recorded') ? lastActivity : 0;
     let pending = false;
     const pause = message => {
         if (!status) return;
@@ -438,7 +439,7 @@ if (presence || livePanel) {
             pause('Paused while idle. Interact to refresh.');
             return;
         }
-        if (presence && (lastActivity <= lastSent || Date.now() - lastSent < 30000)) return;
+        if (presence && (lastActivity <= lastSent || Date.now() - lastSent < 60000)) return;
         pending = true;
         lastSent = Date.now();
         try {
@@ -481,7 +482,7 @@ if (presence || livePanel) {
     const activity = () => {
         if (document.hidden) return;
         lastActivity = Date.now();
-        if (lastActivity - lastSent >= 30000) update();
+        if (lastActivity - lastSent >= 60000) update();
     };
     for (const event of ['pointerdown', 'keydown', 'scroll', 'visibilitychange']) {
         document.addEventListener(event, activity, {passive: true});

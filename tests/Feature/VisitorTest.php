@@ -15,10 +15,11 @@ final class VisitorTest extends TestCase
     public function test_live_presence_is_private_deduplicated_and_expires(): void
     {
         config(['cache.default' => 'database']);
-        cache()->forget('traffic:active');
+        config(['cache.prefix' => 'presence-test-'.bin2hex(random_bytes(6))]);
         $headers = ['X-Requested-With' => 'XMLHttpRequest'];
         $this->getJson('/admin/visitors/active')->assertUnauthorized();
-        $this->get('/help')->assertSee('visitor-presence');
+        $this->get('/help')->assertSee('visitor-presence')->assertSee('data-recorded');
+        self::assertSame(1, VisitorPresence::count());
         $this->withCookie(config('session.cookie'), session()->getId());
         $this->post('/visitor-presence', [], $headers)->assertNoContent();
         $this->post('/visitor-presence', [], $headers)->assertNoContent();

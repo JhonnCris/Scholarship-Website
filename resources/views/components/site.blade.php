@@ -6,7 +6,7 @@
 <meta name="description" content="Explore Philippine scholarships, check deadlines and review eligibility and official provider links with IskoLink.">
 <meta name="referrer" content="no-referrer">
 @unless(\App\VisitorPresence::excluded(request()) || $active==='Administration')
-<meta name="visitor-presence" content="{{ csrf_token() }}" data-url="{{ route('presence', [], false) }}">
+<meta name="visitor-presence" content="{{ csrf_token() }}" data-url="{{ route('presence', [], false) }}" @if(\App\Http\Middleware\CountVisits::countsPage(request())) data-recorded @endif>
 @endunless
 <link rel="icon" href="/iskolink.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/iskolink-192.png">

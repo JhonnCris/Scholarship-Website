@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\Cache;
 
 final class VisitorPresence
 {
-    private const KEY = 'traffic:active';
+    // Single web instance. Only the two-minute window is ephemeral.
+    private static function key(): string
+    {
+        return config('cache.prefix').'traffic:active';
+    }
 
     public static function excluded(Request $request): bool
     {
@@ -19,7 +23,7 @@ final class VisitorPresence
     {
         $cutoff = now()->timestamp - 120;
 
-        return array_filter(Cache::get(self::KEY, []), static fn ($time) => $time > $cutoff);
+        return array_filter(Cache::store('file')->get(self::key(), []), static fn ($time) => $time > $cutoff);
     }
 
     public static function count(): int
@@ -27,15 +31,25 @@ final class VisitorPresence
         return count(self::recent());
     }
 
+    public static function record(Request $request): void
+    {
+        $marker = hash_hmac('sha256', 'presence:'.$request->session()->getId(), config('app.key'));
+        $cache = Cache::store('file');
+        try {
+            $cache->lock(self::key().':lock', 5)->betweenBlockedAttemptsSleepFor(5)->block(1, function () use ($marker, $cache) {
+                $recent = self::recent();
+                $recent[$marker] = now()->timestamp;
+                $cache->put(self::key(), $recent, 120);
+            });
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            // A later interaction can refresh presence without delaying browsing further.
+        }
+    }
+
     public function __invoke(Request $request)
     {
         if (! self::excluded($request) && $request->ajax()) {
-            $marker = hash_hmac('sha256', 'presence:'.$request->session()->getId(), config('app.key'));
-            Cache::lock(self::KEY.':lock', 5)->get(function () use ($marker) {
-                $recent = self::recent();
-                $recent[$marker] = now()->timestamp;
-                Cache::put(self::KEY, $recent, 120);
-            });
+            self::record($request);
         }
 
         return response()->noContent();
