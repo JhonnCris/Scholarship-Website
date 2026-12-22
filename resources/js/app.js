@@ -361,6 +361,49 @@ if (directory) {
     });
 }
 
+const usageStatus = document.querySelector('[data-usage-status]');
+if (usageStatus) {
+    const interval = 5 * 60 * 1000;
+    let checked = Date.now();
+    let loading = false;
+    const showChecked = () => {
+        usageStatus.textContent = 'Checks every 5 minutes · Last checked ' + new Date(checked).toLocaleTimeString();
+    };
+    const refreshUsage = async () => {
+        if (loading || document.hidden || Date.now() - checked < interval) return;
+        loading = true;
+        try {
+            const response = await fetch(location.href, {
+                cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(15000),
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            });
+            if (response.type === 'opaqueredirect' || [401, 403].includes(response.status)) {
+                usageStatus.textContent = 'Updates paused. Sign in again to see current usage.';
+                clearInterval(timer);
+                document.removeEventListener('visibilitychange', refreshUsage);
+                return;
+            }
+            if (!response.ok) throw new Error();
+            const next = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const parts = '[data-usage-period], [data-usage-note], section > .usage-grid';
+            const current = document.querySelectorAll(parts);
+            const updated = next.querySelectorAll(parts);
+            if (!next.querySelector('[data-usage-status]') || current.length !== updated.length) throw new Error();
+            current.forEach((node, i) => node.replaceWith(updated[i]));
+            checked = Date.now();
+            showChecked();
+        } catch {
+            checked = Date.now();
+            usageStatus.textContent = 'Could not refresh. Showing previous readings until the next check.';
+        } finally {
+            loading = false;
+        }
+    };
+    showChecked();
+    const timer = window.setInterval(refreshUsage, 30000);
+    document.addEventListener('visibilitychange', refreshUsage);
+}
+
 const reviewBell = document.querySelector('[data-alert-url]');
 if (reviewBell) {
     const panel = document.getElementById('review-alerts');

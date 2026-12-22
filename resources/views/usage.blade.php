@@ -2,7 +2,8 @@
 <main id="content" class="recommendations stack desk">
     <div>
         <h1>Free tier usage</h1>
-        <p>{{ now('UTC')->format('F Y') }} · Calendar month in UTC. Warnings start at 80% and become critical at 95%.</p>
+        <p data-usage-period>{{ now('UTC')->format('F Y') }} · Calendar month in UTC. Warnings start at 80% and become critical at 95%.</p>
+        <small data-usage-status role="status"></small>
     </div>
     @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
     @if($errors->any())<x-state type="error">{{ $errors->first() }}</x-state>@endif
@@ -11,10 +12,10 @@
         $notes = [
             'Render'=>'IskoLink service only. Bandwidth comes from service metrics. Hours use CPU sample minutes. Build estimates include rollout time. Check Render for workspace billing totals.',
             'Prisma'=>'Operations and storage cover the IskoLink database. PostgreSQL size is used when storage is unavailable.',
-            'Mailjet'=>'Sent messages for the connected API key. Statistics refresh on page load every 10 minutes and may lag. Provider billing periods can differ.',
+            'Mailjet'=>'Sent messages for the connected API key. Statistics are cached for 10 minutes and may lag. Provider billing periods can differ.',
         ];
     @endphp
-    <p>Render and Prisma sync every 30 minutes while the laptop is online and signed in. Readings older than 65 minutes are marked stale.
+    <p data-usage-note>Render and Prisma sync every 30 minutes while the laptop is online and signed in. Readings older than 65 minutes are marked stale.
     @if(array_diff(['hours','bandwidth','build','operations'], array_keys($synced))) Partial estimates use local web activity and can reset on deployment.@endif</p>
     @foreach($groups as $provider=>$meters)
     <section class="sheet">
