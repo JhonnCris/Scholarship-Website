@@ -27,7 +27,18 @@
                 <p>Saving a listing does not submit an application. Eligibility guidance is an estimate. Providers make award decisions and set their own requirements and deadlines.</p>
                 <h2>Account and link safety</h2>
                 <p>Keep sign-in details and one-time codes private. Review the destination before leaving IskoLink. Stop if a listing requests a payment, password or security code.</p>
-                @unless($embedded??false)<a href="{{ route('privacy.notice') }}">Read the Privacy Notice</a>@endunless
+                @unless($embedded??false)
+                    <h2>Scholarship sources and credits</h2>
+                    <p>IskoLink uses provider and program names to identify scholarships. The icons represent provider categories. Listing a scholarship does not imply sponsorship or endorsement.</p>
+                    <p>To report a copyright, trademark or attribution concern, <a href="/help#rights">contact IskoLink</a>.</p>
+                    <details>
+                        <summary>Phosphor Icons license</summary>
+                        @foreach(preg_split('/\R\R/', trim(file_get_contents(resource_path('icons/LICENSE')))) as $paragraph)
+                            <p>{{ $paragraph }}</p>
+                        @endforeach
+                    </details>
+                    <a href="{{ route('privacy.notice') }}">Read the Privacy Notice</a>
+                @endunless
             @else
                 @unless($embedded??false)<h1>Privacy Notice</h1>@endunless
                 @unless(app()->environment('production'))<p>Use a dedicated test inbox you control and fictional profile details. Reviewers using the same test account can see each other’s changes. This draft is pending approval before public launch.</p>@endunless

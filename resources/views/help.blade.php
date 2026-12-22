@@ -12,6 +12,8 @@
             <p>Use Privacy and account to withdraw study consent, export your data or request deletion. See the <a href="/privacy-notice">Privacy Notice</a> for retention and appeals.</p>
             <h2>Report a problem</h2>
             <p>Include the scholarship title and the steps you took. Leave out identity documents, credentials and account links.</p>
+            <h2 id="rights">Copyright, trademarks and source corrections</h2>
+            <p>Send the listing URL, the original source and a brief description of what needs correcting or removing. If you represent the rights holder, include your role. Please leave out sensitive documents.</p>
             @include('support-contact')
         </article>
     </main>

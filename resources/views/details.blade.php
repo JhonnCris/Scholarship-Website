@@ -13,7 +13,7 @@
                 @include('library-actions')
             </div>
             <section>
-                <h2>Overview</h2>
+                <h2>{{ $item->method==='owner' ? 'IskoLink summary' : 'Overview' }}</h2>
                 <p>{{ $item->description??'Not specified by the provider.' }}</p>
             </section>
             <div class="award-facts">
@@ -54,13 +54,16 @@
                     <x-badge status="verified"/>
                 @endif
                 <h3>{{ $item->provider }}</h3>
+                @if($item->method==='owner')
+                    <p class="muted">Announcement published on {{ parse_url($item->evidence_url, PHP_URL_HOST) }}</p>
+                @endif
                 @if(! request()->attributes->has('betaGuest') && auth()->user()?->hasVerifiedEmail() && auth()->user()->hasPermission('manage-own-profile'))
                 <form data-inline method="post" action="{{ route('provider.follow',$item->slug) }}">@csrf<x-button secondary type="submit" name="action" :value="$following?'unfollow':'follow'">{{ $following?'Unfollow provider':'Follow provider' }}</x-button></form>
                 @endif
                 <p>{{ match ($item->method) {'human'=>'Reviewed by a person', 'owner'=>'Official announcement checked', default=>'Automatically verified'} }} · {{ Illuminate\Support\Carbon::parse($item->checked_at)->tz('Asia/Manila')->format('M j, Y') }}</p>
             </div>
             @if($item->method==='owner' && !isset($links['source']))
-                <p class="muted">Official notice on {{ parse_url($item->evidence_url,PHP_URL_HOST) }}. The link is unavailable until the next successful check.</p>
+                <p class="muted">The link is unavailable until the next successful check.</p>
             @endif
             @if(!isset($links['source']) && !isset($links['application']) && $item->availability==='open')
                 <div class="link-note"><h3>Links unavailable</h3><p>{{ str_starts_with($item->title,'DEMO ·')?'This sample has no live application.':'No current source or application link passed the safety checks. Check back later.' }}</p></div>
