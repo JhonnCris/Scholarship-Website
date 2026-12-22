@@ -9,6 +9,7 @@ use App\Identity\StudyConsent;
 use App\Operations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 final class OperationsController extends Controller
@@ -70,6 +71,23 @@ final class OperationsController extends Controller
         $reviewed = $pending && DB::table('audit_logs')->where(['entity_type' => 'account_deletion_requests', 'entity_id' => $pending, 'action' => 'reviewed'])->exists();
 
         return response()->view('privacy', compact('pending', 'matching', 'hasStudy', 'reviewed'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function visitors(Request $request)
+    {
+        abort_unless($request->user()->hasPermission('view-health'), 403);
+        $today = now('Asia/Manila')->startOfDay();
+        $dates = collect(range(0, 6))->map(fn ($i) => $today->copy()->subDays($i));
+        $counts = Cache::many($dates->flatMap(fn ($date) => [
+            "traffic:{$date->toDateString()}:visits", "traffic:{$date->toDateString()}:views",
+        ])->all());
+        $days = $dates->map(function ($date) use ($counts) {
+            $key = 'traffic:'.$date->toDateString();
+
+            return ['date' => $date, 'visits' => $counts[$key.':visits'], 'views' => $counts[$key.':views']];
+        });
+
+        return response()->view('visitors', compact('days'))->header('Cache-Control', 'private, no-store');
     }
 
     public function dashboard(Request $request, Catalog $catalog)

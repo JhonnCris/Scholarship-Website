@@ -1,0 +1,36 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+final class VisitorTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    public function test_daily_visits_and_page_views_are_aggregate_and_staff_only(): void
+    {
+        config(['cache.default' => 'database']);
+        $this->travelTo(now('Asia/Manila')->setDate(2031, 3, 9)->setTime(23, 59));
+        $this->get('/admin/visitors')->assertRedirect('/login');
+        $this->get('/help')->assertOk();
+        $this->get('/terms')->assertOk();
+        $this->get('/help', ['User-Agent' => 'ExampleBot'])->assertOk();
+        $this->get('/help', ['Purpose' => 'prefetch'])->assertOk();
+        $this->get('/scholarships/nonexistent')->assertNotFound();
+        self::assertSame(1, cache('traffic:2031-03-09:visits'));
+        self::assertSame(2, cache('traffic:2031-03-09:views'));
+        $this->travel(2)->minutes();
+        $this->get('/help')->assertOk();
+        self::assertSame(1, cache('traffic:2031-03-10:visits'));
+        $user = User::factory()->create();
+        $this->actingAs($user)->get('/admin/visitors')->assertForbidden();
+        DB::table('role_user')->insert(['user_id' => $user->id, 'role_id' => DB::table('roles')->where('name', 'super_administrator')->sole()->id]);
+        $this->withSession(['staff_id' => $user->id])->get('/help')->assertOk();
+        $this->get('/admin/visitors')->assertOk()->assertSee('Traffic overview')
+            ->assertDontSee($user->email)->assertViewHas('days', fn ($days) => $days->count() === 7 && $days->sum('views') === 3);
+    }
+}
