@@ -34,15 +34,19 @@ final class VisitorPresence
     public static function record(Request $request): void
     {
         $marker = hash_hmac('sha256', 'presence:'.$request->session()->getId(), config('app.key'));
-        $cache = Cache::store('file');
+        // Keep a stable lock file across concurrent requests. The OS releases it on close.
+        $lock = fopen(storage_path('framework/cache/presence.lock'), 'c');
+        if (! $lock) {
+            return;
+        }
         try {
-            $cache->lock(self::key().':lock', 5)->betweenBlockedAttemptsSleepFor(5)->block(1, function () use ($marker, $cache) {
+            if (flock($lock, LOCK_EX)) {
                 $recent = self::recent();
                 $recent[$marker] = now()->timestamp;
-                $cache->put(self::key(), $recent, 120);
-            });
-        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
-            // A later interaction can refresh presence without delaying browsing further.
+                Cache::store('file')->put(self::key(), $recent, 120);
+            }
+        } finally {
+            fclose($lock);
         }
     }
 

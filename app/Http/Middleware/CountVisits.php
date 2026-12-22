@@ -28,12 +28,12 @@ final class CountVisits
 
         $day = now('Asia/Manila')->toDateString();
         try {
-            VisitorPresence::record($request);
             $first = $request->session()->get('visit_day') !== $day;
             $this->count($day, $first);
             if ($first) {
                 $request->session()->put('visit_day', $day);
             }
+            VisitorPresence::record($request);
         } catch (\Throwable $error) {
             // Optional traffic reporting must never prevent access to scholarships.
             report($error);
