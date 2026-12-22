@@ -44,7 +44,7 @@
                 @unless(app()->environment('production'))<p>Use a dedicated test inbox you control and fictional profile details. Reviewers using the same test account can see each other’s changes. This draft is pending approval before public launch.</p>@endunless
                 <h2>Information stored</h2>
                 <p>IskoLink stores your account name, email, password hash, optional study profile, saved bookmarks, provider follows and notifications. The private tracker stores application dates, status, notes, requirements, reminders and personal scholarship details you add. Avoid sensitive information. Session cookies keep you signed in. The service also records security and administrative activity.</p>
-                <p>We count visits and page views on public pages. Your existing session remembers the last visit date. The visitor dashboard shows daily totals without names, IP addresses or browsing histories.</p>
+                <p>We count public visits and page views. Your session remembers the last visit date. To estimate active visitors, we temporarily pair a session code with the time of your last activity on the student site. We stop counting it after two minutes. Staff see totals without names, IP addresses or browsing histories.</p>
                 <h2>How the information is used</h2>
                 <p>You can review your study details and revisit saved pages. External sites have their own privacy policies. Staff can access account information for administration. When email delivery is enabled, Mailjet processes your email address and the verification or password reset message to deliver it.</p>
                 <h2>Your choices</h2>

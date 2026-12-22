@@ -353,3 +353,62 @@ if (directory) {
         directory.querySelector('[data-no-results]').hidden = total !== 0;
     });
 }
+
+const presence = document.querySelector('meta[name="visitor-presence"]');
+const livePanel = document.querySelector('[data-active-url]');
+if (presence || livePanel) {
+    const status = livePanel?.querySelector('[data-live-status]');
+    const count = livePanel?.querySelector('[data-active-count]');
+    let lastActivity = Date.now();
+    let lastSent = 0;
+    let pending = false;
+    const pause = message => {
+        if (!status) return;
+        status.dataset.paused = '';
+        status.textContent = message;
+        count.textContent = '—';
+    };
+    const update = async () => {
+        if (pending || document.hidden) return;
+        if (livePanel && Date.now() - lastActivity >= 300000) {
+            pause('Paused while idle. Interact to refresh.');
+            return;
+        }
+        if (presence && (lastActivity <= lastSent || Date.now() - lastSent < 30000)) return;
+        pending = true;
+        lastSent = Date.now();
+        try {
+            const headers = {'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json'};
+            if (presence) headers['X-CSRF-TOKEN'] = presence.content;
+            const response = await fetch(presence?.dataset.url ?? livePanel.dataset.activeUrl, {
+                method: presence ? 'POST' : 'GET', headers, cache: 'no-store', redirect: 'error',
+                signal: AbortSignal.timeout(10000),
+            });
+            if (!response.ok) throw new Error();
+            if (livePanel) {
+                const {active} = await response.json();
+                if (!Number.isInteger(active) || active < 0) throw new Error();
+                count.textContent = active.toLocaleString('en-PH');
+                delete status.dataset.paused;
+                status.textContent = 'Updated ' + new Date().toLocaleTimeString('en-PH', {
+                    timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', second: '2-digit',
+                }) + ' PHT · Every 30 seconds';
+            }
+        } catch {
+            pause('Live count unavailable. Retrying in 30 seconds.');
+        } finally {
+            pending = false;
+        }
+    };
+    const activity = () => {
+        if (document.hidden) return;
+        lastActivity = Date.now();
+        if (lastActivity - lastSent >= 30000) update();
+    };
+    for (const event of ['pointerdown', 'keydown', 'scroll', 'visibilitychange']) {
+        document.addEventListener(event, activity, {passive: true});
+    }
+    window.addEventListener('pageshow', activity);
+    if (livePanel) window.setInterval(update, 30000);
+    update();
+}

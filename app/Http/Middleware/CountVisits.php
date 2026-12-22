@@ -14,9 +14,9 @@ final class CountVisits
         $response = $next($request);
         if (! $response->isOk() || ! $request->isMethod('GET')
             || ! $request->routeIs('home', 'search', 'details', 'providers', 'help', 'terms', 'privacy.notice')
-            || $request->session()->has('staff_id') || $request->ajax() || $request->prefetch()
+            || \App\VisitorPresence::excluded($request) || $request->ajax() || $request->prefetch()
             || ! str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')
-            || preg_match('/bot|crawler|spider|preview|uptimerobot/i', (string) $request->userAgent())) {
+        ) {
             return $response;
         }
 

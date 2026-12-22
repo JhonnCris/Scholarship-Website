@@ -1,6 +1,14 @@
 <x-admin title="Visitors">
 <main id="content" class="recommendations stack desk">
     <div><h1>Visitors</h1><p>Public site activity as of {{ now('Asia/Manila')->format('M j, Y · g:i A') }} Manila time.</p></div>
+    <section class="sheet presence" data-active-url="{{ route('visitors.active', [], false) }}">
+        <div>
+            <h2>Active now</h2>
+            <p>Student site sessions active in the last 2 minutes. Multiple tabs count once.</p>
+            <small data-live-status>Updates every 30 seconds</small>
+        </div>
+        <strong data-active-count aria-live="polite">{{ number_format($active) }}</strong>
+    </section>
     <section class="sheet">
         <div class="sheet-head"><h2><x-icon name="user-circle"/>Traffic overview</h2>
             <a class="desk-link" href="{{ route('visitors') }}">Refresh counts</a>

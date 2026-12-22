@@ -73,6 +73,14 @@ final class OperationsController extends Controller
         return response()->view('privacy', compact('pending', 'matching', 'hasStudy', 'reviewed'))->header('Cache-Control', 'private, no-store');
     }
 
+    public function activeVisitors(Request $request)
+    {
+        abort_unless($request->user()->hasPermission('view-health'), 403);
+
+        return response()->json(['active' => \App\VisitorPresence::count()])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function visitors(Request $request)
     {
         abort_unless($request->user()->hasPermission('view-health'), 403);
@@ -87,7 +95,9 @@ final class OperationsController extends Controller
             return ['date' => $date, 'visits' => $counts[$key.':visits'], 'views' => $counts[$key.':views']];
         });
 
-        return response()->view('visitors', compact('days'))->header('Cache-Control', 'private, no-store');
+        $active = \App\VisitorPresence::count();
+
+        return response()->view('visitors', compact('days', 'active'))->header('Cache-Control', 'private, no-store');
     }
 
     public function dashboard(Request $request, Catalog $catalog)

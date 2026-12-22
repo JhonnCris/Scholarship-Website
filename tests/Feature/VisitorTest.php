@@ -11,6 +11,35 @@ final class VisitorTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_live_presence_is_private_deduplicated_and_expires(): void
+    {
+        config(['cache.default' => 'database']);
+        cache()->forget('traffic:active');
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->getJson('/admin/visitors/active')->assertUnauthorized();
+        $this->get('/help')->assertSee('visitor-presence');
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->post('/visitor-presence', [], $headers)->assertNoContent();
+        $this->post('/visitor-presence', [], $headers)->assertNoContent();
+        self::assertSame(1, \App\VisitorPresence::count());
+        $this->travel(60)->seconds();
+        session()->regenerate();
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->post('/visitor-presence', [], $headers + ['User-Agent' => 'ExampleBot'])->assertNoContent();
+        self::assertSame(1, \App\VisitorPresence::count());
+        $this->post('/visitor-presence', [], $headers)->assertNoContent();
+        self::assertSame(2, \App\VisitorPresence::count());
+        $user = User::factory()->create();
+        $this->actingAs($user)->getJson('/admin/visitors/active')->assertForbidden();
+        DB::table('role_user')->insert(['user_id' => $user->id, 'role_id' => DB::table('roles')->where('name', 'super_administrator')->sole()->id]);
+        $this->withSession(['staff_id' => $user->id])->get('/help')->assertDontSee('visitor-presence');
+        $this->travel(61)->seconds();
+        $this->post('/visitor-presence', [], $headers)->assertNoContent();
+        $this->getJson('/admin/visitors/active')->assertOk()->assertExactJson(['active' => 1]);
+        $this->travel(60)->seconds();
+        $this->getJson('/admin/visitors/active')->assertOk()->assertExactJson(['active' => 0]);
+    }
+
     public function test_daily_visits_and_page_views_are_aggregate_and_staff_only(): void
     {
         config(['cache.default' => 'database']);

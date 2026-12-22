@@ -5,6 +5,9 @@
 <meta name="theme-color" content="#142B4A">
 <meta name="description" content="Explore Philippine scholarships, check deadlines and review eligibility and official provider links with IskoLink.">
 <meta name="referrer" content="no-referrer">
+@unless(\App\VisitorPresence::excluded(request()) || $active==='Administration')
+<meta name="visitor-presence" content="{{ csrf_token() }}" data-url="{{ route('presence', [], false) }}">
+@endunless
 <link rel="icon" href="/graduation-cap.svg" type="image/svg+xml">
 <title>{{ $active }} · IskoLink</title><link rel="manifest" href="/manifest.webmanifest">
 @vite(['resources/css/app.css','resources/js/app.js'])
