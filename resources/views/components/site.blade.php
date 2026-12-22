@@ -11,6 +11,9 @@
 <link rel="icon" href="/iskolink.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/iskolink-192.png">
 <title>{{ $active }} · IskoLink</title><link rel="manifest" href="/manifest.webmanifest">
+@if(app()->environment('production') && !config('discovery.directory_only'))
+<meta name="public-offline" content="/catalog-worker.js">
+@endif
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head><body class="public-site">
 <header @class(['site-header'=>$active!=='Administration'])>

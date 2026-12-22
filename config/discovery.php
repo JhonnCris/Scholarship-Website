@@ -6,6 +6,7 @@ if (in_array(env('APP_ENV'), ['local', 'testing'], true) && is_file(base_path('.
 }
 
 return [
+    'cache_index' => env('APP_ENV') === 'production',
     'operator' => env('PRIVACY_OPERATOR', $private['operator'] ?? null),
     'privacy_email' => env('PRIVACY_EMAIL', $private['email'] ?? null),
     'directory_only' => env('OFFICIAL_DIRECTORY_ONLY', false),

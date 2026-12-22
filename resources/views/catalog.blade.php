@@ -57,12 +57,18 @@
 <a class="row" href="/search?matches=1"><x-icon name="user-circle"/>Potential matches for my study profile</a>
 @endif
 <div class="row spread">
-<h2>Search results ({{ $items->total() }})</h2>
+<h2 aria-live="polite">Search results ({{ $items->total() }})</h2>
 <x-button secondary class="filter-toggle" data-dialog="filters"><x-icon name="sliders-horizontal" size="16"/>Filters</x-button>
 <select name="sort" aria-label="Sort results">@if(config('discovery.official'))<option value="" @selected(empty($filters['sort']))>Open first</option>@endif
 @foreach(['newest'=>'Newest','deadline'=>'Nearest deadline','relevance'=>'Relevance','updated'=>'Recently updated'] as $key=>$label)
 <option value="{{ $key }}" @selected(($filters['sort']??'')===$key)>{{ $label }}</option>@endforeach</select>
 </div>
+@if(!app()->environment('staging') && !request()->attributes->has('betaGuest'))
+<template id="public-card">
+    <x-listing type="Foundation" title="" provider="" category="" summary="" deadline="" details="/search"/>
+    @foreach($options['type'] as $id=>$name)<span data-type="{{ $id }}"><x-provider-icon :type="$name" size="20"/></span>@endforeach
+</template>
+@endif
 @forelse($items as $item)
 <x-listing :type="$item->provider_type" :title="$item->title" :provider="$item->provider" :category="strtoupper($item->provider_type).' · '.ucfirst($item->availability)" :summary="$item->summary" :deadline="$item->deadline??'Not confirmed'" :details="route('details',['slug'=>$item->slug]+$filters)"/>
 @empty

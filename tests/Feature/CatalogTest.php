@@ -23,6 +23,21 @@ final class CatalogTest extends TestCase
         $this->data = CatalogFixture::create('catalog-test');
     }
 
+    public function test_public_index_is_stateless_and_warm_cache_matches_cold(): void
+    {
+        config(['discovery.cache_index' => true, 'cache.prefix' => 'index-test-'.bin2hex(random_bytes(6))]);
+        $cold = $this->getJson('/catalog-index.json')->assertOk()->assertHeaderMissing('Set-Cookie');
+        $cold->assertJsonFragment(['slug' => 'catalog-test']);
+        $this->getJson('/catalog-index.json')->assertExactJson($cold->json());
+        foreach ($cold->json('rows') as $row) {
+            self::assertSame([], array_intersect(['evidence_url', 'instructions', 'reviewer_id', 'email'], array_keys($row)));
+        }
+        DB::table('publication_state')->where('scholarship_id', $this->data['id'])->update(['status' => 'unpublished']);
+        $this->get('/scholarships/catalog-test')->assertNotFound();
+        $this->travel(16)->seconds();
+        $this->getJson('/catalog-index.json')->assertOk()->assertJsonMissing(['slug' => 'catalog-test']);
+    }
+
     public function test_visibility_search_and_withdrawal(): void
     {
         $this->get('/')->assertOk()->assertSee('Latest opportunities');

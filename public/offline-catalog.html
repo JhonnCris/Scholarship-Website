@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline scholarships · IskoLink</title>
+<style>
+body{margin:3rem auto;padding:0 1rem;max-width:44rem;font:1rem/1.55 system-ui;color:#142b4a;background:#f4f7fb}
+h1{letter-spacing:-.04em}a{color:#2055ad}article,input{background:white;border:1px solid #cad6e9;border-radius:12px;padding:1rem;margin:1rem 0}
+input{width:100%;box-sizing:border-box;font:inherit}h2{font-size:1.15rem;margin:0}article p{margin-bottom:0}
+</style>
+<main>
+<h1>IskoLink · Offline</h1>
+<p>Saved summaries may be out of date. Reconnect to check availability, deadlines and official links.</p>
+<a href="/search">Try connecting again</a>
+<p id="status" role="status">No recent public catalog available on this device.</p>
+<input type="search" aria-label="Search saved summaries" placeholder="Search saved summaries" hidden>
+<section aria-label="Saved summaries"></section>
+</main>
+<script>
+(async()=>{
+    if (!('caches' in window)) return;
+    const cache=await caches.open('isko-public-v1');
+    const response=await cache.match('/catalog-index.json');
+    if (!response) return;
+    const {at,rows}=await response.json();
+    if (Date.now()-at*1000>86400000) return cache.delete('/catalog-index.json');
+    const input=document.querySelector('input');
+    input.hidden=false;
+    function render(){
+        const list=document.querySelector('section');
+        list.replaceChildren();
+        for(const row of rows){
+            const fields=[row.title,row.provider,row.summary];
+            if(!fields.join(' ').toLowerCase().includes(input.value.trim().toLowerCase())) continue;
+            const card=document.createElement('article');
+            fields.forEach((value,i)=>{
+                const el=document.createElement(i?'p':'h2');
+                el.textContent=value;
+                card.append(el);
+            });
+            list.append(card);
+        }
+        document.querySelector('#status').textContent=list.children.length+' results · Saved '+new Date(at*1000).toLocaleString();
+    }
+    input.addEventListener('input',render);
+    render();
+})();
+</script></html>

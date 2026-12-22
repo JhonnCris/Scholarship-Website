@@ -1,4 +1,8 @@
 const adminMenu = document.querySelector('.admin-menu');
+const offline = document.querySelector('meta[name="public-offline"]');
+if (offline && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register(offline.content).catch(() => {});
+}
 if (adminMenu) {
     adminMenu.hidden = false;
     adminMenu.addEventListener('click', () => {
@@ -114,6 +118,9 @@ if(filters){
         refreshCounts();
     });
     document.querySelector('[name=sort]').addEventListener('change',event=>event.target.form.requestSubmit());
+    if (document.getElementById('public-card')) {
+        import('./catalog.js').then(({enhance}) => enhance(filters)).catch(() => {});
+    }
 }
 
 const progress = document.querySelector('[data-progress]');

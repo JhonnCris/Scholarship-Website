@@ -9,11 +9,55 @@ use App\Identity\StudyConsent;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 final class CatalogController extends Controller
 {
     public function __construct(private Catalog $catalog, private Outbound $outbound) {}
+
+    public function indexData()
+    {
+        abort_if(config('discovery.directory_only'), 404);
+        // No sessions, account fields, provider URLs or application links in this response.
+        $build = function () {
+            $query = $this->catalog->search([])->select([
+                'slug', 'title', 'provider', 'provider_type', 'type_id', 'cycle', 'summary',
+                'eligibility', 'availability', 'deadline', 'deadline_at', 'created_at', 'published_at', 'id',
+            ]);
+            foreach (array_keys(Catalog::FILTERS) as $key) {
+                $query->selectRaw("(select string_agg(value_id::text, ',') from revision_$key where revision_id=listing.revision_id) as $key");
+            }
+            $rows = $query->limit(251)->get();
+            abort_if($rows->count() > 250, 409);
+
+            return ['at' => time(), 'rows' => $rows->map(fn ($row) => (array) $row)->all()];
+        };
+        if (config('discovery.cache_index')) {
+            $cache = Cache::store('file');
+            $key = config('cache.prefix').'public-catalog-v1';
+            $payload = $cache->get($key);
+            if ($payload === null) {
+                $lock = fopen(storage_path('framework/cache/catalog-index.lock'), 'c');
+                try {
+                    if ($lock && flock($lock, LOCK_EX)) {
+                        $payload = $cache->remember($key, 15, $build);
+                    } else {
+                        $payload = $build();
+                    }
+                } finally {
+                    if ($lock) {
+                        fclose($lock);
+                    }
+                }
+            }
+        } else {
+            $payload = $build();
+        }
+        $ttl = max(0, 15 - (time() - $payload['at']));
+
+        return response()->json($payload)->header('Cache-Control', "public, max-age=$ttl, s-maxage=$ttl, must-revalidate");
+    }
 
     public function browse(Request $request)
     {
