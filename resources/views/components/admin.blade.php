@@ -30,9 +30,10 @@
                 'admin/sources'=>['seal-check','Trusted sources'],
                 'admin/collection'=>['list-checks','Collection activity'],
                 'admin/visitors'=>['user-circle','Visitors'],
+                'admin/usage'=>['wallet','Free tier usage'],
                 'admin/operations'=>['sliders-horizontal','Operations']
             ] as $path=>[$icon,$label])
-                @continue($path==='admin/visitors' && !auth()->user()->hasPermission('view-health'))
+                @continue(in_array($path,['admin/visitors','admin/usage']) && !auth()->user()->hasPermission('view-health'))
                 @continue(in_array($path,['admin/sources','admin/collection']) && !auth()->user()->hasPermission('manage-sources'))
                 <a href="/{{ $path }}" @if(request()->is($path) || ($path==='admin/reviews' && request()->is('admin/reviews/*'))) aria-current="page" @endif>
                     <x-icon :name="$icon"/>{{ $label }}

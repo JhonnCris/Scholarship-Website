@@ -725,6 +725,22 @@ details:first-child .choices{grid-template-columns:1fr 1fr}
 .admin-ui main>[role=alert],.admin-ui p[role=alert]{color:#912c2c;background:#fff2f1}
 .admin-heading,.admin-user,.admin-list .event-row,.admin-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .admin-heading p{margin-top:8px}
+.admin-ui .usage-link{display:flex;align-items:center;gap:10px;padding:14px 20px;border:var(--line);border-radius:14px;background:white;color:var(--navy);text-decoration:none;font-weight:600}
+.admin-ui .usage-link:hover{border-color:var(--blue);color:var(--blue)}
+.usage-link small{color:var(--muted);font-weight:400}
+.usage-link .icon:last-child{margin-left:auto}
+.usage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:22px;padding:20px}
+.usage-meter{display:grid;gap:7px;align-content:start;--meter:var(--blue)}
+.usage-meter.warning{--meter:#905000}
+.usage-meter.critical{--meter:#b42318}
+.usage-meter.missing{--meter:var(--muted)}
+.admin-ui .usage-meter h3{font-size:15px}
+.usage-meter strong{font-size:23px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.usage-meter progress{width:100%;height:12px;accent-color:var(--meter)}
+.usage-meter b{color:var(--meter);font-size:14px}
+.usage-meter small,.admin-ui .usage-note{color:var(--muted);font-size:13px}
+.usage-note{padding:0 20px 18px}
+@media(max-width:600px){.usage-link small{display:none}}
 .admin-heading>[data-dialog="invite"]{align-self:flex-start;margin-left:auto}
 .admin-shortcuts,.admin-columns{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .admin-shortcuts>a{display:flex;align-items:center;padding:20px;gap:14px;color:var(--navy);font-weight:650;text-decoration:none;font-size:16px}

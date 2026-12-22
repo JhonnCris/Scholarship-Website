@@ -5,6 +5,7 @@ use App\Http\Middleware\CountVisits;
 use App\Http\Middleware\ProductionRelease;
 use App\Http\Middleware\RestrictedStaging;
 use App\Http\Middleware\SessionVersion;
+use App\Http\Middleware\UsageMeter;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(UsageMeter::class);
         $middleware->web(prepend: [ProductionRelease::class, RestrictedStaging::class], append: [SessionVersion::class, CountVisits::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

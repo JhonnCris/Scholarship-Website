@@ -35,6 +35,9 @@
 <a href="/admin/sources"><x-icon name="seal-check"/><span>Review discoveries<small>Check new provider announcements</small></span><x-icon name="arrow-right"/></a>
 @endif
 </div>
+@if(auth()->user()->hasPermission('view-health'))
+<a class="usage-link row" href="{{ route('usage') }}"><x-icon name="wallet"/>Free tier usage <small>Render · Prisma · Mailjet</small><x-icon name="arrow-right"/></a>
+@endif
 @if(session('status'))<x-state>{{ session('status') }}</x-state>@endif
 @if($errors->any())<x-state type="error">{{ $errors->first() }}</x-state>@endif
 @if(auth()->user()->hasPermission('manage-staff'))

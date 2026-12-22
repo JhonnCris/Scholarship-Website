@@ -12,6 +12,7 @@ use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SourceController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudyController;
+use App\Http\Controllers\UsageController;
 use App\Http\Middleware\PrivilegedSession;
 use App\Http\Middleware\Student;
 use App\VisitorPresence;
@@ -111,6 +112,10 @@ Route::middleware(['auth', PrivilegedSession::class])->controller(SourceControll
     Route::post('/admin/sources/feed/{id}', 'feed')->whereNumber('id')->middleware('throttle:20,1,feed');
     Route::post('/admin/sources/official/{key}', 'official')->middleware('throttle:15,1,official')->name('sources.official');
     Route::post('/admin/sources', 'change')->middleware('throttle:20,1,sources');
+});
+Route::middleware(['auth', PrivilegedSession::class])->controller(UsageController::class)->group(function () {
+    Route::get('/admin/usage', 'show')->name('usage');
+    Route::post('/admin/usage', 'save')->middleware('throttle:10,1,usage')->name('usage.save');
 });
 Route::middleware(['auth', PrivilegedSession::class])->controller(OperationsController::class)->group(function () {
     Route::get('/admin/visitors/active', 'visitors')->name('visitors.active');
