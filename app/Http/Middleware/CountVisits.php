@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\VisitorPresence;
 use Closure;
 use Illuminate\Cache\DatabaseStore;
+use Illuminate\Database\PostgresConnection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
@@ -50,9 +51,9 @@ final class CountVisits
         }
         $store = Cache::getStore();
         $expires = now()->addDays(8);
-        if ($store instanceof DatabaseStore && $store->getConnection()->getDriverName() === 'pgsql') {
+        $db = $store instanceof DatabaseStore ? $store->getConnection() : null;
+        if ($db instanceof PostgresConnection && $store instanceof DatabaseStore) {
             // One atomic statement for both counters. Preserve Laravel's serialized integer format.
-            $db = $store->getConnection();
             $table = config('cache.stores.database.table');
             $value = $db->getQueryGrammar()->wrapTable($table).'.value';
             $rows = array_map(fn ($key) => [
