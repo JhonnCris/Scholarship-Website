@@ -16,6 +16,20 @@ final class CatalogController extends Controller
 {
     public function __construct(private Catalog $catalog, private Outbound $outbound) {}
 
+    public function sitemap()
+    {
+        $urls = [route('home'), route('search')];
+        foreach ($this->catalog->visible(true)->orderBy('slug')->pluck('slug') as $slug) {
+            $urls[] = route('details', $slug);
+        }
+        $xml = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+        foreach ($urls as $url) {
+            $xml .= '<url><loc>'.htmlspecialchars($url, ENT_XML1, 'UTF-8').'</loc></url>';
+        }
+
+        return response($xml.'</urlset>', 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
     public function indexData()
     {
         abort_if(config('discovery.directory_only'), 404);

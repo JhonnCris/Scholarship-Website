@@ -1,4 +1,4 @@
-<x-site :active="($filters['status']??[])===['open']?'Open now':'Explore'">
+<x-site :active="($filters['status']??[])===['open']?'Open now':'Explore'" :page-title="$item->title" :description="\Illuminate\Support\Str::limit($item->provider.' — '.$item->summary, 155)">
 <div class="wrap detail-page" role="main">
     <a class="browse-link" href="{{ route('search',$filters) }}"><x-icon name="arrow-left" size="20"/>Back to scholarships</a>
     <div class="detail-grid">

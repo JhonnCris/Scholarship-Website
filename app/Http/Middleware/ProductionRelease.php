@@ -33,6 +33,9 @@ final class ProductionRelease
 
         $response = $next($request);
         $response->headers->set('Referrer-Policy', 'no-referrer');
+        if (! $request->routeIs('home', 'search', 'details', 'sitemap') || $request->query->count() || ! $response->isOk()) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        }
 
         return $response;
     }

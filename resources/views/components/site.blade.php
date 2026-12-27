@@ -1,16 +1,19 @@
-@props(['active'])
+@props(['active', 'pageTitle' => null, 'description' => null])
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#142B4A">
-<meta name="description" content="Explore Philippine scholarships, check deadlines and review eligibility and official provider links with IskoLink.">
+<meta name="description" content="{{ $description ?: 'Find scholarships in the Philippines. Compare eligibility, benefits and deadlines, then apply through official provider websites. IskoLink is free and independent.' }}">
+@if(request()->routeIs('home','search','details'))
+<link rel="canonical" href="{{ url()->current() }}">
+@endif
 <meta name="referrer" content="no-referrer">
 @unless(\App\VisitorPresence::excluded(request()) || $active==='Administration')
 <meta name="visitor-presence" content="{{ csrf_token() }}" data-url="{{ route('presence', [], false) }}" @if(\App\Http\Middleware\CountVisits::countsPage(request())) data-recorded @endif>
 @endunless
 <link rel="icon" href="/iskolink.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/iskolink-192.png">
-<title>{{ $active }} · IskoLink</title><link rel="manifest" href="/manifest.webmanifest">
+<title>{{ $pageTitle ?? match(request()->route()?->getName()) {'home'=>'Scholarships in the Philippines for Filipino Students', 'search'=>'Search Philippine Scholarships by Eligibility and Deadline', default=>$active} }} · IskoLink</title><link rel="manifest" href="/manifest.webmanifest">
 @if(app()->environment('production') && !config('discovery.directory_only'))
 <meta name="public-offline" content="/catalog-worker.js">
 @endif

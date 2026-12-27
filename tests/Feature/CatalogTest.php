@@ -28,6 +28,7 @@ final class CatalogTest extends TestCase
         config(['discovery.cache_index' => true, 'cache.prefix' => 'index-test-'.bin2hex(random_bytes(6))]);
         $cold = $this->getJson('/catalog-index.json')->assertOk()->assertHeaderMissing('Set-Cookie');
         $cold->assertJsonFragment(['slug' => 'catalog-test']);
+        $this->get('/sitemap.xml')->assertOk()->assertSee('<loc>'.route('details', 'catalog-test').'</loc>', false);
         $this->getJson('/catalog-index.json')->assertExactJson($cold->json());
         foreach ($cold->json('rows') as $row) {
             self::assertSame([], array_intersect(['evidence_url', 'instructions', 'reviewer_id', 'email'], array_keys($row)));
@@ -36,6 +37,7 @@ final class CatalogTest extends TestCase
         $this->get('/scholarships/catalog-test')->assertNotFound();
         $this->travel(16)->seconds();
         $this->getJson('/catalog-index.json')->assertOk()->assertJsonMissing(['slug' => 'catalog-test']);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('/scholarships/catalog-test');
     }
 
     public function test_visibility_search_and_withdrawal(): void
