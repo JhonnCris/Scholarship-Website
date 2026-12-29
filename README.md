@@ -1,4 +1,16 @@
-# IskoLink QA
+# IskoLink
+
+Students can search for scholarships by provider, study level and deadline. A program can have several application cycles, so the directory needs to show which version of an offer students can use.
+
+[Explore the interactive directory](https://jhonncrislerlazar.onrender.com/work/iskolink/) · [Read the catalog queries](app/Catalog/Catalog.php)
+
+## How a listing reaches students
+
+The directory keeps the program, application cycle and revision separate. The catalog checks publication evidence before applying search filters. This lets a reviewer check an update while the directory continues to serve eligible listings.
+
+For examples of how the project handles source reviews, see the [feature tests on the product release branch](https://github.com/JhonnCris/Scholarship-Website/tree/codex/product-release-20261221/tests/Feature). That branch and this QA build can differ.
+
+## QA environment
 
 Isolated Laravel and PostgreSQL review build. The Render blueprint creates a free web service and private database. No production data, SMTP, external collection, automated publishing, scheduler or real erasure.
 
