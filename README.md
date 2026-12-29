@@ -1,19 +1,25 @@
 # IskoLink
 
-Students can search for scholarships by provider, study level and deadline. A program can have several application cycles, so the directory needs to show which version of an offer students can use.
+A scholarship can reopen each school year with a different deadline. IskoLink keeps each application cycle separate so students can check which dates apply before they start an application.
 
-[Explore the interactive directory](https://jhonncrislerlazar.onrender.com/work/iskolink/) · [Read the catalog queries](app/Catalog/Catalog.php)
+[Search scholarships in the walkthrough](https://jhonncrislerlazar.onrender.com/work/iskolink/)
 
-## How a listing reaches students
+## How the directory works
 
-The directory keeps the program, application cycle and revision separate. The catalog checks publication evidence before applying search filters. This lets a reviewer check an update while the directory continues to serve eligible listings.
+- **Program** identifies the scholarship and its provider.
+- **Cycle** tracks a particular intake.
+- **Revision** records a change to the listing for review.
 
-For examples of how the project handles source reviews, see the [feature tests on the product release branch](https://github.com/JhonnCris/Scholarship-Website/tree/codex/product-release-20261221/tests/Feature). That branch and this QA build can differ.
+The [catalog queries](app/Catalog/Catalog.php) check which listings can appear in search before filtering by provider, cycle or deadline. The [release branch](https://github.com/JhonnCris/Scholarship-Website/tree/codex/product-release-20261221/tests/Feature) has additional tests for the review process.
 
 ## QA environment
 
-Isolated Laravel and PostgreSQL review build. The Render blueprint creates a free web service and private database. No production data, SMTP, external collection, automated publishing, scheduler or real erasure.
+This branch runs a Laravel and PostgreSQL review build. Guests can browse without signing in. For signed-in checks, use the accounts provided by the project owner. Staff also need an authenticator.
 
-Guests can browse directly. Use the owner-provided account credentials for signed-in workflows. Use synthetic details only. Staff sign-in requires a separate authenticator. The database is shared by reviewers. Changes persist until database expiry.
+**Use fictional details only.** Reviewers share the database, and changes remain visible until it expires. The build has no production data, outgoing email, external collection, automatic publishing, scheduled jobs or permanent account erasure.
 
-Synthetic account setup uses the DEMO_STUDENT, DEMO_ADMIN, DEMO_SECOND, QA_ADMIN_MFA and QA_SECOND_MFA environment variables. The last two are independent Base32 authenticator secrets. Existing accounts are never reset on restart. The application serves the tracked Vite build under public/build.
+### Setup notes
+
+- Set `DEMO_STUDENT`, `DEMO_ADMIN` and `DEMO_SECOND` for the review accounts. Restarting the app preserves existing accounts.
+- Use separate Base32 secrets for `QA_ADMIN_MFA` and `QA_SECOND_MFA`.
+- The app serves the checked-in Vite build from `public/build`.
