@@ -1,0 +1,67 @@
+name: IskoLink first scheduled runs
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 16,17,18 30 12 *'
+    - cron: '35 1,2 31 12 *'
+permissions:
+  actions: read
+jobs:
+  check:
+    if: github.repository == 'JhonnCris/Scholarship-Website' && github.event.repository.private == false && github.ref == 'refs/heads/codex/iskolink-qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify first automatic executions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, urllib.request
+          now = dt.datetime.now(dt.timezone.utc)
+          if now.date().isoformat() > '2026-12-31':
+              raise SystemExit(0)
+          base = 'https://api.github.com/repos/JhonnCris/Scholarship-Website/actions/'
+          def get(path):
+              req = urllib.request.Request(base + path, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN']})
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  return json.load(response)
+          runs = get('workflows/operations.yml/runs?event=schedule&per_page=100&created=%3E%3D2026-12-30T15:36:00Z')
+          if runs['total_count'] > 100:
+              raise SystemExit('Review pagination')
+          rows = ['| Operation | First scheduled attempt | Runner |','|---|---|---|']
+          failed = False
+          for task, cron, due in [
+              ('usage','10,40 * * * *','30T15:40'),
+              ('discovery','55 * * * *','30T15:55'),
+              ('monster','07 17 * * *','30T17:07'),
+              ('prisma','07 18 * * *','30T18:07'),
+              ('sender','07 1 * * *','31T01:07')]:
+              first = min((r for r in runs['workflow_runs'] if r['event']=='schedule'
+                  and r['head_branch']=='codex/iskolink-qa' and r['display_title']=='IskoLink '+cron),
+                  key=lambda r:r['id'], default=None)
+              overdue = now > dt.datetime.fromisoformat('2026-12-'+due+':00+00:00') + dt.timedelta(minutes=45)
+              result, runner = ('missing' if overdue else 'pending'), '-'
+              if first:
+                  rid = first['id']
+                  run = get(f'runs/{rid}/attempts/1')
+                  result = run['conclusion'] or run['status']
+                  if result == 'success':
+                      jobs = get(f'runs/{rid}/attempts/1/jobs')['jobs']
+                      runner = 'windows-2025' if task=='sender' else 'ubuntu-24.04'
+                      if not (len(jobs)==1 and jobs[0]['name']==f'run ({task})'
+                              and jobs[0]['labels']==[runner] and jobs[0]['conclusion']=='success'
+                              and any(s['name']=='Run verified operation' and s['conclusion']=='success' for s in jobs[0]['steps'])):
+                          result, runner = 'check job', '-'
+                  label = f"[{result}]({first['html_url']})"
+              else:
+                  label = result
+              failed |= result != 'success' and (overdue or result not in ('pending','queued','in_progress','waiting','requested'))
+              rows.append(f'| {task} | {label} | {runner} |')
+          report = '\n'.join(rows)
+          print(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'w') as summary:
+              print(report,file=summary)
+          if failed:
+              raise SystemExit('One or more scheduled attempts failed or are overdue')
+          PY
