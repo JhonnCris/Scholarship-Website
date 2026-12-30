@@ -33,7 +33,9 @@ if ($Synthetic) {
     $env:PGPASSWORD=$env:DB_PASSWORD
 }
 $env:PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=90000'
+'Opening snapshot'
 $snapshotData=Get-IskoSnapshot
+'Snapshot complete'
 $env:PGPASSWORD=$env:PGOPTIONS=$null
 $id=$SourceName+'-'+[guid]::NewGuid().ToString('N')
 $data=@{id=$id;completed=[datetime]::UtcNow.ToString('o');digest=$snapshotData.digest
@@ -63,20 +65,33 @@ if ($Synthetic) {
     "$SourceName synthetic round trip passed"
     return
 }
+'Encrypted archive verified'
 $oauth=Invoke-RestMethod 'https://oauth2.googleapis.com/token' -Method Post -MaximumRedirection 0 -Body @{
     client_id=$auth.client_id;client_secret=$auth.client_secret;refresh_token=$auth.refresh_token;grant_type='refresh_token'
 }
+'Drive authorization complete'
 $params=@{Authentication='Bearer';Token=ConvertTo-SecureString $oauth.access_token -AsPlainText -Force;MaximumRedirection=0;TimeoutSec=60}
 $drive='https://www.googleapis.com/drive/v3'
 $quota=(Invoke-RestMethod @params "$drive/about?fields=storageQuota").storageQuota
 if ([long]$quota.limit - [long]$quota.usage - $bytes.Length -lt 256MB) { throw 'Storage reserve' }
 $folder=Invoke-RestMethod @params "$drive/files/$($auth.folder)?fields=shared,trashed,mimeType,ownedByMe"
 if ($folder.shared -or $folder.trashed -or !$folder.ownedByMe -or $folder.mimeType -ne 'application/vnd.google-apps.folder') { throw 'Unsafe folder' }
+'Private destination confirmed'
 $meta=@{name="$id.p7m";parents=@($auth.folder)} | ConvertTo-Json -Compress
 $body=[Net.Http.MultipartContent]::new('related')
 $body.Add([Net.Http.StringContent]::new($meta,[Text.Encoding]::UTF8,'application/json'))
-$body.Add([Net.Http.ByteArrayContent]::new($bytes))
+$part=[Net.Http.ByteArrayContent]::new($bytes)
+$part.Headers.ContentType=[Net.Http.Headers.MediaTypeHeaderValue]::new('application/pkcs7-mime')
+$body.Add($part)
 $url='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,sha256Checksum,parents'
-$result=Invoke-RestMethod @params $url -Method Post -Body $body
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AllowAutoRedirect=$false
+$client=[Net.Http.HttpClient]::new($handler)
+try {
+    $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$oauth.access_token)
+    $response=$client.PostAsync($url,$body).GetAwaiter().GetResult()
+    if (!$response.IsSuccessStatusCode) { Write-Warning "Upload status $([int]$response.StatusCode)"; throw 'Upload failed' }
+    $result=$response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+} finally { $body.Dispose(); $client.Dispose() }
 if ($result.sha256Checksum -ne [Convert]::ToHexString([SHA256]::HashData($bytes)) -or $auth.folder -cnotin $result.parents) { throw 'Remote checksum mismatch' }
 'Encrypted upload and Drive checksum verified.'

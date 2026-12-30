@@ -23,7 +23,7 @@ COMMIT;
         if ($snapshot) {
             $sql=$sql.Replace('READ ONLY;', "READ ONLY; SET TRANSACTION SNAPSHOT '$snapshot';")
         }
-        $result=$sql | & "$bin/psql" @pg -X -qAt -d $database -v ON_ERROR_STOP=1
+        $result=$sql | & "$bin/psql" @pg -X -qAt -d $database -v ON_ERROR_STOP=1 2>$null
         if ($LASTEXITCODE -or !$result -or $result[-1] -notmatch '^sequences\|(\d+)$' -or ($result.Count -ne ([int]$result[0]+7+[int]$Matches[1])) -or [int]$result[1] -ne 0) { throw 'Snapshot evidence incomplete' }
         return $result
     }
@@ -41,7 +41,9 @@ COMMIT;
             $line=$session.StandardOutput.ReadLineAsync()
             if (!$line.Wait(25000) -or $line.Result -notmatch '^[0-9a-f]{8}-[0-9a-f]{8}-[0-9]+$') { throw 'No consistent snapshot' }
             $snapshot=$line.Result
+            'Snapshot opened' | Write-Host
             $before=Get-SnapshotEvidence $source $snapshot
+            'Evidence collected' | Write-Host
             $start = [Diagnostics.ProcessStartInfo]::new("$bin/pg_dump")
             if ($SourceName -eq 'Prisma') { $start.ArgumentList.Add('--exclude-extension=prisma_postgres') }
             $start.UseShellExecute = $false
