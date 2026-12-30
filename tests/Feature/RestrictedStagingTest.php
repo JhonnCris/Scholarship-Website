@@ -36,7 +36,7 @@ final class RestrictedStagingTest extends TestCase
         foreach (['/', '/search', '/terms', '/privacy-notice', '/login', '/register'] as $path) {
             $this->get($host.$path)->assertOk()->assertHeaderMissing('WWW-Authenticate');
         }
-        $this->get($host.'/')->assertSee('Create account');
+        $this->get($host.'/')->assertSee('Create account')->assertDontSee('visitor-presence');
         $this->get($host.'/login')->assertSee('Tester number')->assertDontSee('Forgot password?');
         $this->get($host.'/register')->assertSee('Invitation code')->assertDontSee('name="email"', false);
         $this->post($host.'/register', ['email' => 'other@example.test'])->assertStatus(422);
@@ -63,6 +63,9 @@ final class RestrictedStagingTest extends TestCase
         $this->postJson($host.'/register', ['terms' => '0'] + $signup)->assertUnprocessable();
         $this->post($host.'/register', $signup)->assertRedirect('/search');
         $this->assertAuthenticatedAs($user);
+        $decision = DB::table('privacy_decisions')->where(['user_id' => $user->id, 'decision' => 'adult_terms'])->sole();
+        self::assertNotNull($decision->recorded_at);
+        $this->get($host.'/privacy-notice')->assertSee($decision->version)->assertSee('two minutes');
         $this->get($host.'/saved')->assertOk()->assertDontSee('Personal tracker');
         $this->post($host.'/logout')->assertRedirect('/login');
         $this->postJson($host.'/register', $signup)->assertUnprocessable();

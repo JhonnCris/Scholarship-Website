@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Identity\BetaInvitation;
 use App\Identity\PrivacyRecovery;
+use App\Identity\StudentErasure;
 use App\Identity\StudyConsent;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -110,6 +112,56 @@ final class PrivacyDecisionsTest extends TestCase
         self::assertSame('active', $u->fresh()->account_status);
     }
 
+    public function test_review_counts_expired_credentials_without_disclosing_or_deleting_them(): void
+    {
+        config(['app.retention_holds' => '42,42,54']);
+        $start = PrivacyRecovery::review();
+        self::assertSame(2, $start['retention_holds']);
+        DB::table('password_reset_tokens')->insert(['email' => 'review@example.test', 'token' => 'synthetic',
+            'created_at' => now()->subMinutes(config('auth.passwords.users.expire') + 1)]);
+        DB::table('sessions')->insert(['id' => 'review-session', 'payload' => 'synthetic',
+            'last_activity' => now()->subMinutes(config('session.lifetime') + 1)->timestamp]);
+        $this->artisan('privacy:review')->assertSuccessful();
+        $review = cache('privacy:last-review')['counts'];
+        self::assertSame($start['expired_resets'] + 1, $review['expired_resets']);
+        self::assertSame($start['expired_sessions'] + 1, $review['expired_sessions']);
+        self::assertStringNotContainsString('review@example.test', json_encode($review));
+        $this->assertDatabaseHas('sessions', ['id' => 'review-session']);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'review@example.test']);
+        config(['app.retention_holds' => 'invalid']);
+        self::assertNull(StudentErasure::holdCount());
+        self::assertTrue(StudentErasure::held(42));
+    }
+
+    public function test_expired_beta_requires_exact_slot_age_no_grant_and_no_hold(): void
+    {
+        $guest = $this->member();
+        $guest->forceFill(['email' => 'isko-guest01@example.test', 'name' => 'Synthetic student 01'])->save();
+        $other = $this->member();
+        DB::table('student_profiles')->insert(['user_id' => $guest->id, 'year_level' => 3]);
+        $this->artisan('privacy:expired-beta --apply')->expectsOutput('Cleared: 0')->assertSuccessful();
+        DB::table('users')->whereIn('id', [$other->id, $guest->id])->update(['created_at' => now()->subDays(15)]);
+        BetaInvitation::issue('guest01', hash('sha256', random_bytes(32)), time() + 300);
+        $this->artisan('privacy:expired-beta --apply')->expectsOutput('Cleared: 0')->assertSuccessful();
+        DB::table('cache')->where('key', 'isko-beta-invite:guest01')->update(['expiration' => time() - 1]);
+        config(['app.retention_holds' => (string) $guest->id]);
+        $this->artisan('privacy:expired-beta --apply')->expectsOutput('Cleared: 0')->assertSuccessful();
+        config(['app.retention_holds' => '']);
+        $this->artisan('privacy:expired-beta')->expectsOutput('Eligible: 1')->assertSuccessful();
+        self::assertSame($guest->email, $guest->fresh()->email);
+        DB::beginTransaction();
+        $this->artisan('privacy:expired-beta --apply')->expectsOutput('Cleared: 1')->assertSuccessful();
+        $this->assertDatabaseMissing('student_profiles', ['user_id' => $guest->id]);
+        $this->assertDatabaseMissing('users', ['email' => $guest->email]);
+        $this->assertDatabaseMissing('cache', ['key' => 'isko-beta-invite:guest01']);
+        self::assertSame($other->email, $other->fresh()->email);
+        $this->artisan('privacy:expired-beta --apply')->expectsOutput('Cleared: 0')->assertSuccessful();
+        $sealed = PrivacyRecovery::seal();
+        DB::rollBack();
+        PrivacyRecovery::apply($sealed, hash('sha256', $sealed));
+        self::assertSame('disabled', $guest->fresh()->account_status);
+    }
+
     public function test_recovery_quarantines_restored_identity_and_denies_stale_study(): void
     {
         $u = $this->member();
@@ -125,8 +177,11 @@ final class PrivacyDecisionsTest extends TestCase
         DB::table('deletion_outcomes')->insert(['request_id' => $request, 'actor_id' => $u->id, 'outcome' => 'anonymized']);
         $sealed = PrivacyRecovery::seal();
         DB::rollBack();
+        DB::table('users')->where('id', $u->id)->update(['account_status' => 'disabled']);
+        DB::table('password_reset_tokens')->insert(['email' => $u->email, 'token' => 'synthetic']);
         self::assertNotNull(StudyConsent::profile($other->id));
         PrivacyRecovery::apply($sealed, hash('sha256', $sealed));
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $u->email]);
         self::assertSame('disabled', $u->fresh()->account_status);
         self::assertSame('active', $other->fresh()->account_status);
         self::assertNull(StudyConsent::profile($other->id));

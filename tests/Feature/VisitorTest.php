@@ -12,6 +12,18 @@ final class VisitorTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_browser_privacy_signals_exclude_counts_and_heartbeats(): void
+    {
+        config(['cache.default' => 'array', 'cache.prefix' => 'private-'.bin2hex(random_bytes(6))]);
+        foreach (['Sec-GPC', 'DNT'] as $signal) {
+            $this->get('/help', [$signal => '1'])->assertOk()->assertDontSee('visitor-presence')
+                ->assertSessionMissing('visit_day');
+            $this->post('/visitor-presence', [], [$signal => '1', 'X-Requested-With' => 'XMLHttpRequest'])->assertNoContent();
+        }
+        self::assertNull(cache('traffic:'.now('Asia/Manila')->toDateString().':views'));
+        self::assertSame(0, VisitorPresence::count());
+    }
+
     public function test_live_presence_is_private_deduplicated_and_expires(): void
     {
         config(['cache.default' => 'database']);

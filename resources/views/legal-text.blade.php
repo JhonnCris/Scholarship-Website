@@ -1,5 +1,5 @@
 @if(request()->attributes->has('betaGuest'))
-<p class="eyebrow">IskoLink beta · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
+<p class="eyebrow">IskoLink beta · Version {{ \App\Identity\StudyConsent::BETA_VERSION }}</p>
 @if($terms)
     <h1>Terms and Conditions</h1>
     <p>Anyone can browse. Only invited adults may set up a test account. Use only your own code and a unique test password. Do not share credentials or submit personal information or applications during testing.</p>
@@ -8,7 +8,9 @@
     <h1>Privacy Notice</h1>
     <p>Invited adults use a numbered test account. We store a password hash, your acceptance, bookmarks and session and security records. We do not ask you for your name, email or study information. Essential cookies keep you signed in.</p>
     <p>Render and MonsterASP host this beta in Europe. Network and browser information, including IP address and requested URLs, may appear in logs. Do not enter personal details in searches or feedback. Email reveals your sender address.</p>
-    <p>Access expires within 14 days of invitation. This does not delete account records or backups. Automatic deletion is off. Contact us below for questions, access, corrections, objections or deletion requests. You may also contact the National Privacy Commission.</p>
+    <p>We count public visits and page views. Your session remembers the last visit date. A coded session marker and activity time help estimate active visitors over the last two minutes. Staff see totals. Following a provider link takes you to a separate site with its own privacy practices.</p>
+    <p>Access expires within 14 days of invitation. Automatic deletion is off. After 14 days, the operator can clear expired accounts, including credentials, sessions and bookmarks, subject to retention holds. Acceptance and security records may remain linked to an internal number. Logs and backups are separate and their deletion dates are unverified.</p>
+    <p>Contact us below for questions, access, corrections, objections or deletion requests. You may also contact the National Privacy Commission.</p>
 @endif
 @else
 <p class="eyebrow">{{ app()->environment('production') ? 'IskoLink v1.0' : 'Restricted review' }} · Version {{ \App\Identity\StudyConsent::VERSION }}</p>
@@ -53,10 +55,13 @@
 <p>With your separate permission we compare your education level, program, year, region and existing award status with scholarship rules. No award decision is automated. We record your choice, time and notice version. You may browse without agreeing. Do not create an account if under 18.</p>
 <h2>Storage and retention</h2>
 <p>@if(app()->environment('production')){{ config('app.hosting_notice') }} Mailjet receives your email address and temporary account links for verification and recovery.@else Restricted hosting uses Render in Frankfurt and MonsterASP in Europe. The older Singapore QA service is separate. @endif Browsers send network and device details to the host. Support messages go to Gmail. We do not sell student information or use advertising trackers.</p>
-<p>We aim to process approved deletion requests within 30 days. We review inactive accounts after 12 months and notify you before any closure. Our security log target is 90 days. Legal or security holds may extend retention. Internal references may remain linkable. Our backup target is seven daily and four weekly encrypted copies. Copies expire separately. Automated expiry is not yet verified.</p>
+<p>We aim to process approved deletion requests within 30 days. Our review targets are 12 months of inactivity and 90 days for staff security events. Review does not automatically delete records. We plan to notify you before inactivity closure. Legal or security holds may extend retention. Internal references and consent history may remain linkable. Our backup target is seven daily and four weekly encrypted copies. Automatic disposal of logs and backups is unverified.</p>
                 @unless($embedded??false)<a href="{{ route('terms') }}">Read the Terms and Conditions</a>@endunless
             @endif
 @endif
+@unless($terms)
+<p>We skip visit counts and activity tracking when your browser sends Global Privacy Control or Do Not Track. Existing activity markers stop counting after two minutes. Essential session cookies still work.</p>
+@endunless
 <h2>Questions and requests</h2>
 <p>@if(config('discovery.operator')){{ config('discovery.operator') }} operates IskoLink as an individual and is the designated privacy contact.@endif For assistance, corrections, unsafe links or an appeal, @include('privacy-contact'). Do not include private documents or passwords.</p>
 @if(config('discovery.safety_contact') !== config('discovery.privacy_email')) @include('support-contact') @endif

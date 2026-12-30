@@ -109,6 +109,8 @@ final class OperationsController extends Controller
         $controls = [];
         if ($user->hasPermission('view-health')) {
             $metrics = ['Scheduler signal' => cache('operations:scheduler') ? 'Recent' : 'Missing',
+                'Privacy review' => cache('privacy:last-review')['at'] ?? 'Missing',
+                'Retention holds' => StudentErasure::holdCount() ?? 'Invalid configuration — erasure blocked',
                 'Database queue signal' => config('queue.default') === 'database' ? (cache('operations:queue') ? 'Recent' : 'Missing') : 'Unavailable',
                 ...(config('discovery.official') && ! config('discovery.directory_only') ? [
                     'Official provider pages' => count(config('provider_pages')),

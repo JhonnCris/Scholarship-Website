@@ -16,6 +16,7 @@ final class VisitorPresence
     public static function excluded(Request $request): bool
     {
         return $request->session()->has('staff_id')
+            || $request->header('Sec-GPC') === '1' || $request->header('DNT') === '1'
             || preg_match('/bot|crawler|spider|preview|uptimerobot/i', (string) $request->userAgent());
     }
 

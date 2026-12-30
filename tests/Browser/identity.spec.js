@@ -3,6 +3,22 @@ import {test,expect} from '@playwright/test';
 import {randomBytes} from 'node:crypto';
 import {readFile,rm} from 'node:fs/promises';
 
+test('Browser privacy signals suppress visitor reporting across reloads', async ({page}) => {
+    const beacons = [];
+    page.on('request', request => {
+        if (new URL(request.url()).pathname === '/visitor-presence') beacons.push(request.method());
+    });
+    for (const signal of ['Sec-GPC','DNT']) {
+        await page.setExtraHTTPHeaders({[signal]:'1'});
+        await page.goto('/privacy-notice');
+        await expect(page.getByText(/Global Privacy Control/)).toBeVisible();
+        await expect(page.locator('meta[name=visitor-presence]')).toHaveCount(0);
+        await page.reload();
+        await expect(page.locator('meta[name=visitor-presence]')).toHaveCount(0);
+    }
+    expect(beacons).toEqual([]);
+});
+
 for (const width of [390,1440]) {
     test('Verified account lifecycle '+width, async ({browser,page})=>{
         test.setTimeout(180000);
@@ -10,6 +26,28 @@ for (const width of [390,1440]) {
         const file='storage/framework/testing/'+email;
         const password=randomBytes(18).toString('hex');
         const other=await browser.newPage();
+        const external = new Set();
+        for (const context of [page.context(), other.context()]) {
+            await context.route('**/*', route => {
+                const url = new URL(route.request().url());
+                if (url.origin === 'http://127.0.0.1:8123') return route.continue();
+                external.add(url.origin);
+                return route.abort();
+            });
+        }
+        const checkPrivacy = async () => {
+            const response = await page.reload();
+            expect(response.headers()['cache-control']).toContain('no-store');
+            expect(response.headers()['referrer-policy']).toBe('no-referrer');
+            const state = await page.context().storageState({indexedDB:true});
+            expect(state.origins.map(o => o.origin)).toEqual([]);
+            expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+            const sessions = state.cookies.filter(c => c.name !== 'XSRF-TOKEN');
+            expect(sessions.map(c => c.domain)).toEqual(['127.0.0.1']);
+            expect(sessions[0].httpOnly).toBe(true);
+            expect(['Lax','Strict']).toContain(sessions[0].sameSite);
+            expect([...external]).toEqual([]);
+        };
         const mail=async()=>{
             const link=await readFile(file,'utf8');
             await rm(file);
@@ -40,6 +78,7 @@ for (const width of [390,1440]) {
         try {
             await page.setViewportSize({width,height:900});
             await page.goto('/register');
+            await checkPrivacy();
             for (const [field,value] of Object.entries({first_name:'Test',last_name:'Student',email}))
                 await page.locator('[name='+field+']').fill(value);
             await page.locator('[name=adult]').check();
@@ -61,6 +100,7 @@ for (const width of [390,1440]) {
             await page.screenshot({path:'../qa/evidence/study-'+width+'.png',fullPage:true});
             await page.getByText('Skip for now').click();
             await expect(page).toHaveURL(/\/profile$/);
+            await checkPrivacy();
             await page.locator('[data-dialog=logout]').click();
             const logout = page.locator('#logout');
             await expect(logout.getByRole('button',{name:'Cancel'})).toBeFocused();
@@ -80,6 +120,7 @@ for (const width of [390,1440]) {
             await page.getByText('Save and continue').click();
             await expect(page.getByText('Third year')).toBeVisible();
             await expect(page.getByText('Information Technology (BSIT)')).toBeVisible();
+            await checkPrivacy();
             await expect(page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Explore'})).toBeVisible();
             await page.screenshot({path:'../qa/evidence/study-summary-'+width+'.png',fullPage:true});
             const link=page.getByRole('link',{name:'Recommended scholarships'});
@@ -224,6 +265,8 @@ for (const width of [390,1440]) {
             await stale.close();
             await page.goto('/search?matches=1');
             await expect(page.getByText(/Personalized matching is off/)).toBeVisible();
+            await checkPrivacy();
+            await expect(page.getByText(/Personalized matching is off/)).toBeVisible();
             if(process.env.STUDENT_ERASURE_ENABLED==='true'){
                 await page.goto('/privacy');
                 await page.getByText('Request account deletion',{exact:true}).click();
@@ -239,6 +282,7 @@ for (const width of [390,1440]) {
                 await page.goto('/profile');
                 await expect(page).toHaveURL(/\/login$/);
             }
+            expect([...external]).toEqual([]);
         } finally {
             await other.close();
             await rm(file,{force:true});

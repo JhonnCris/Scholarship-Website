@@ -106,6 +106,11 @@ Artisan::command('isko:feeds', function (FeedInbox $feeds) {
 });
 Schedule::command('isko:feeds')->hourly()->withoutOverlapping(20);
 
+Artisan::command('privacy:expired-beta {--apply}', function (\App\Identity\StudentErasure $erasure) {
+    $apply = (bool) $this->option('apply');
+    $this->line(($apply ? 'Cleared: ' : 'Eligible: ').$erasure->expiredBeta($apply));
+});
+
 Artisan::command('privacy:review', function () {
     $counts = PrivacyRecovery::review();
     cache()->put('privacy:last-review', ['at' => now()->toIso8601String(), 'counts' => $counts], now()->addDays(2));

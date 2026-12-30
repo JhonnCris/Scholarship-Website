@@ -8,7 +8,7 @@
 <link rel="canonical" href="{{ url()->current() }}">
 @endif
 <meta name="referrer" content="no-referrer">
-@unless(\App\VisitorPresence::excluded(request()) || $active==='Administration')
+@unless(\App\VisitorPresence::excluded(request()) || request()->attributes->has('betaGuest') || $active==='Administration')
 <meta name="visitor-presence" content="{{ csrf_token() }}" data-url="{{ route('presence', [], false) }}" @if(\App\Http\Middleware\CountVisits::countsPage(request())) data-recorded @endif>
 @endunless
 <link rel="icon" href="/iskolink.svg" type="image/svg+xml">

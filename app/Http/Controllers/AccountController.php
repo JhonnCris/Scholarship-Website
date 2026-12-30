@@ -117,7 +117,7 @@ class AccountController extends Controller
                 throw ValidationException::withMessages(['invitation' => 'Check your code. If you already used it, sign in with your tester number.']);
             }
             $user->forceFill(['password' => $data['password'], 'session_version' => $user->session_version + 1])->save();
-            StudyConsent::record($user->id, 'adult_terms');
+            StudyConsent::record($user->id, 'adult_terms', StudyConsent::BETA_VERSION);
 
             return $user;
         });

@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 
 test('Review evidence, confirm removal and verify public withdrawal',async ({page})=>{
     test.setTimeout(90000);
-    const data=JSON.parse(execFileSync('php',['-d','extension=pdo_pgsql','tests/Browser/reviewer.php'],{
+    const data=JSON.parse(execFileSync('php',['-d','display_errors=stderr','-d','extension=pdo_pgsql','tests/Browser/reviewer.php'],{
         env:{...process.env,APP_ENV:'testing',MAIL_MAILER:'array'},encoding:'utf8',windowsHide:true
     }));
     await page.goto('/');

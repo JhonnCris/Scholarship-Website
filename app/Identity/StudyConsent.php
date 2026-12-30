@@ -8,10 +8,11 @@ use Illuminate\Support\Facades\DB;
 final class StudyConsent
 {
     public const VERSION = '2026-12-21.2';
+    public const BETA_VERSION = '2026-12-30.beta';
 
-    public static function record(int $id, string $decision): void
+    public static function record(int $id, string $decision, string $version = self::VERSION): void
     {
-        DB::table('privacy_decisions')->insert(['user_id' => $id, 'decision' => $decision, 'version' => self::VERSION]);
+        DB::table('privacy_decisions')->insert(['user_id' => $id, 'decision' => $decision, 'version' => $version]);
     }
 
     public static function acknowledged(int $id): bool
