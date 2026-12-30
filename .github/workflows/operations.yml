@@ -54,6 +54,7 @@ jobs:
       - if: matrix.task == 'verify' || matrix.task == 'prisma' || matrix.task == 'monster'
         run: |
           if [ ! -x /usr/lib/postgresql/18/bin/initdb ]; then
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
             sudo apt-get update -qq
             sudo apt-get install -y postgresql-18
           fi
