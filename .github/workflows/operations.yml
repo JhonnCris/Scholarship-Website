@@ -1,0 +1,91 @@
+name: IskoLink operations
+run-name: IskoLink ${{ inputs.task || github.event.schedule }}
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        required: true
+        options: [verify, usage, discovery, sender, prisma, monster]
+  schedule:
+    - cron: '10,40 * * * *'
+    - cron: '55 * * * *'
+    - cron: '07 1 * * *'
+    - cron: '07 18 * * *'
+    - cron: '07 17 * * *'
+permissions:
+  contents: read
+jobs:
+  run:
+    if: github.repository == 'JhonnCris/Scholarship-Website' && github.ref == 'refs/heads/codex/iskolink-qa' && (github.event_name == 'workflow_dispatch' || vars.ISKO_CLOUD_ACTIVE == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - ${{ inputs.task || (github.event.schedule == '10,40 * * * *' && 'usage') || (github.event.schedule == '55 * * * *' && 'discovery') || (github.event.schedule == '07 1 * * *' && 'sender') || (github.event.schedule == '07 18 * * *' && 'prisma') || (github.event.schedule == '07 17 * * *' && 'monster') || 'invalid' }}
+    concurrency:
+      group: isko-${{ matrix.task }}
+      cancel-in-progress: false
+    environment: isko-${{ matrix.task }}
+    runs-on: ${{ matrix.task == 'sender' && 'windows-2025' || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: qa/cloud
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: matrix.task == 'usage' || matrix.task == 'discovery'
+        with:
+          ref: f75ecf543c46a44bb8c8a5f4308801e90e3572b8
+          path: foundation
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        if: matrix.task == 'usage' || matrix.task == 'discovery'
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, intl, mbstring, curl
+          coverage: none
+      - if: matrix.task == 'usage' || matrix.task == 'discovery'
+        working-directory: foundation
+        run: |
+          mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
+          composer install --no-dev --no-scripts --no-plugins --no-interaction --prefer-dist --quiet
+      - if: matrix.task == 'verify' || matrix.task == 'prisma' || matrix.task == 'monster'
+        run: |
+          if [ ! -x /usr/lib/postgresql/18/bin/initdb ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-18
+          fi
+      - name: Exercise isolated backups
+        if: matrix.task == 'verify'
+        run: |
+          export PATH="/usr/lib/postgresql/18/bin:$PATH"
+          initdb -D "$RUNNER_TEMP/testdb" -U runner -A trust
+          pg_ctl -D "$RUNNER_TEMP/testdb" -o "-h 127.0.0.1 -p 55432" -w start
+          export PGHOST=127.0.0.1 PGPORT=55432 PGUSER=runner
+          createdb fixture
+          psql -X -v ON_ERROR_STOP=1 fixture -c "CREATE TABLE migrations(id serial primary key, label text); INSERT INTO migrations(label) VALUES ('synthetic');"
+          for source in Monster Prisma; do
+            createdb "$source"
+            pwsh -NoProfile -File ./qa/cloud/Backup.ps1 -SourceName "$source" -Synthetic
+          done
+      - name: Run verified operation
+        if: matrix.task != 'verify'
+        shell: pwsh
+        env:
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MONSTER_HOST: ${{ secrets.MONSTER_HOST }}
+          TRUST_ROOT: ${{ secrets.TRUST_ROOT }}
+          RENDER_SERVICE: ${{ secrets.RENDER_SERVICE }}
+          PRISMA_DATABASE: ${{ secrets.PRISMA_DATABASE }}
+          RENDER_READ: ${{ secrets.RENDER_READ }}
+          PRISMA_READ: ${{ secrets.PRISMA_READ }}
+          MAIL_PUBLIC: ${{ secrets.MAIL_PUBLIC }}
+          MAIL_SECRET: ${{ secrets.MAIL_SECRET }}
+          DRIVE_AUTH: ${{ secrets.DRIVE_AUTH }}
+          RECIPIENT: ${{ secrets.RECIPIENT }}
+          SIGNER: ${{ secrets.SIGNER }}
+          TASK: ${{ matrix.task }}
+        run: ./qa/cloud/Run.ps1 -Task $env:TASK
