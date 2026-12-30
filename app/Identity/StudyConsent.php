@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 final class StudyConsent
 {
     public const VERSION = '2026-12-21.2';
+
     public const BETA_VERSION = '2026-12-30.beta';
 
     public static function record(int $id, string $decision, string $version = self::VERSION): void

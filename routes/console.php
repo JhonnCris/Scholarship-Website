@@ -6,6 +6,7 @@ use App\Discovery\Collection;
 use App\Discovery\FeedInbox;
 use App\Identity\PrivacyRecovery;
 use App\Identity\StaffSecurity;
+use App\Identity\StudentErasure;
 use App\Models\User;
 use App\WorkerHeartbeat;
 use Illuminate\Support\Facades\Artisan;
@@ -106,7 +107,7 @@ Artisan::command('isko:feeds', function (FeedInbox $feeds) {
 });
 Schedule::command('isko:feeds')->hourly()->withoutOverlapping(20);
 
-Artisan::command('privacy:expired-beta {--apply}', function (\App\Identity\StudentErasure $erasure) {
+Artisan::command('privacy:expired-beta {--apply}', function (StudentErasure $erasure) {
     $apply = (bool) $this->option('apply');
     $this->line(($apply ? 'Cleared: ' : 'Eligible: ').$erasure->expiredBeta($apply));
 });
